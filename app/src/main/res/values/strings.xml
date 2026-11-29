@@ -469,6 +469,8 @@
     <string name="dynamic_remove_city_tab_summary">隐藏动态页里的同城入口。</string>
     <string name="dynamic_remove_school_tab_title">移除校园标签</string>
     <string name="dynamic_remove_school_tab_summary">隐藏动态页里的校园入口。</string>
+    <string name="dynamic_force_old_tab_title">强制旧版标签栏</string>
+    <string name="dynamic_force_old_tab_summary">动态页标签栏强制恢复为旧版顶栏样式；需要重启哔哩哔哩生效。</string>
     <string name="playback_transparent_status_bar_title">透明播放器状态栏</string>
     <string name="playback_transparent_status_bar_summary">视频详情页延伸到状态栏并将其设为透明；部分系统仍会显示状态栏图标。</string>
     <string name="playback_portrait_control_title">隐藏播放器竖屏按钮</string>

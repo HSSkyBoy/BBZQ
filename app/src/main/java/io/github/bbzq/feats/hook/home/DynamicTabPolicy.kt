@@ -33,4 +33,18 @@ internal object DynamicTabPolicy {
         }
         return if (changed) updated else tabs
     }
+
+    /**
+     * 旧版标签栏判定：服务端只下发了新版 screenTabList，
+     * 而旧版 dynTabList 里没有视频标签时，需要用构造的旧版“视频”标签替换，
+     * 让客户端回退到旧版顶栏样式。
+     */
+    fun <T> shouldForceOldTabStyle(
+        dynTabs: List<T>, screenTabs: List<T>,
+        anchor: (T) -> String?, name: (T) -> String?,
+    ): Boolean {
+        val names = screenTabs.mapNotNull(name).map { it.trim().lowercase() }
+        if (!names.containsAll(listOf("all", "video"))) return false
+        return dynTabs.none { anchor(it)?.trim()?.lowercase() == "video" }
+    }
 }
