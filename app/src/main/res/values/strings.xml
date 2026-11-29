@@ -410,7 +410,9 @@
     <string name="dialog_save">保存</string>
     <string name="list_separator">、</string>
     <string name="free_copy_title">自由复制</string>
-    <string name="free_copy_original_button">复制选择内容</string>
+    <string name="free_copy_confirm_button">复制</string>
+    <string name="free_copy_copied_toast">已复制</string>
+    <string name="free_copy_char_count">%1$d 字</string>
 
     <!-- 评论区 -->
     <string name="comment_disable_title">完全隐藏评论区</string>
