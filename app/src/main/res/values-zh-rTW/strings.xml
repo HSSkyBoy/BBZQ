@@ -376,7 +376,9 @@
     <string name="dialog_save">儲存</string>
     <string name="list_separator">、</string>
     <string name="free_copy_title">自由複製</string>
-    <string name="free_copy_original_button">複製選取內容</string>
+    <string name="free_copy_confirm_button">複製</string>
+    <string name="free_copy_copied_toast">已複製</string>
+    <string name="free_copy_char_count">%1$d 字</string>
     <string name="comment_disable_title">完全隱藏評論區</string>
     <string name="comment_disable_summary">從影片詳情頁移除評論區分頁。</string>
     <string name="comment_no_quick_reply_title">阻止點擊快速回覆</string>

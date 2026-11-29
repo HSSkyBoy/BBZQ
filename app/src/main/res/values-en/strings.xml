@@ -369,7 +369,9 @@
     <string name="dialog_save">Save</string>
     <string name="list_separator">", "</string>
     <string name="free_copy_title">Free copy</string>
-    <string name="free_copy_original_button">Copy selection</string>
+    <string name="free_copy_confirm_button">Copy</string>
+    <string name="free_copy_copied_toast">Copied</string>
+    <string name="free_copy_char_count">%1$d chars</string>
     <string name="comment_disable_title">Hide comments completely</string>
     <string name="comment_disable_summary">Removes the comments tab from the video page.</string>
     <string name="comment_no_quick_reply_title">Block tap-to-reply</string>
