@@ -32,12 +32,6 @@ internal fun RoamingEnv.hookKotlinDynamicTabs(): Int = hookKotlinMoss(
  * 挂载 executeDynTab 与 dynTab(handler) 两种形状。
  */
 internal fun RoamingEnv.hookJavaDynamicTabs(): Int {
-    val members = runCatching {
-        classLoader.findClassOrNull(JAVA_DYNAMIC_MOSS)?.declaredMethods
-            ?.filter { it.name.contains("dynTab") }
-            ?.joinToString("; ") { "${it.name}(${it.parameterTypes.joinToString(",") { p -> p.simpleName }})" }
-    }.getOrNull()
-    log("Java Moss members: $JAVA_DYNAMIC_MOSS: $members")
     val hooks = hookJavaMoss(
         JAVA_DYNAMIC_MOSS,
         "dynTab",
@@ -47,7 +41,15 @@ internal fun RoamingEnv.hookJavaDynamicTabs(): Int {
     ) { reply ->
         modifyDynamicTabReply(reply)
     }
-    if (hooks == 0) log("Java Moss hook unavailable: $JAVA_DYNAMIC_MOSS.dynTab")
+    if (hooks == 0) {
+        // 只在掛載失敗時列出成員，方便排查簽名變化；正常啟動不再每次輸出。
+        val members = runCatching {
+            classLoader.findClassOrNull(JAVA_DYNAMIC_MOSS)?.declaredMethods
+                ?.filter { it.name.contains("dynTab") }
+                ?.joinToString("; ") { "${it.name}(${it.parameterTypes.joinToString(",") { p -> p.simpleName }})" }
+        }.getOrNull()
+        log("Java Moss hook unavailable: $JAVA_DYNAMIC_MOSS.dynTab, members=$members")
+    }
     return hooks
 }
 
@@ -122,7 +124,9 @@ private fun RoamingEnv.forceOldStyleVideoTab(reply: Any, builder: Any?): Any? {
     val dynTabClass = runCatching { loader.loadClass("com.bapis.bilibili.app.dynamic.v2.DynTab") }
         .onFailure { logDiag("DynTab class unavailable", it) }
         .getOrNull() ?: return builder
-    val oldTab = runCatching { buildOldStyleVideoTab(dynTabClass) }
+    val title = runCatching { moduleContext?.getString(io.github.bbzq.R.string.dynamic_old_video_tab_title) }
+        .getOrNull()?.takeIf { it.isNotBlank() } ?: OLD_STYLE_VIDEO_TAB_DEFAULT_TITLE
+    val oldTab = runCatching { buildOldStyleVideoTab(dynTabClass, title) }
         .onFailure { logDiag("build old video tab failed", it) }
         .getOrNull() ?: return builder
     val target = builder ?: runCatching { reply.javaClass.getMethod("toBuilder").invoke(reply) }
@@ -146,11 +150,13 @@ private fun RoamingEnv.logDiag(message: String, error: Throwable?) {
     log("DynamicTab old-tab: $message", error)
 }
 
-private fun buildOldStyleVideoTab(dynTabClass: Class<*>): Any {
+private const val OLD_STYLE_VIDEO_TAB_DEFAULT_TITLE = "视频"
+
+private fun buildOldStyleVideoTab(dynTabClass: Class<*>, title: String): Any {
     val builder = dynTabClass.getMethod("newBuilder").invoke(null)
         ?: error("Old-style dyn tab builder unavailable")
     builder.javaClass.getMethod("setAnchor", String::class.java).invoke(builder, "video")
-    builder.javaClass.getMethod("setTitle", String::class.java).invoke(builder, "视频")
+    builder.javaClass.getMethod("setTitle", String::class.java).invoke(builder, title)
     builder.javaClass.getMethod("setUri", String::class.java).invoke(builder, OLD_STYLE_VIDEO_TAB_URI)
     return builder.javaClass.getMethod("build").invoke(builder) ?: error("Old-style dyn tab build failed")
 }

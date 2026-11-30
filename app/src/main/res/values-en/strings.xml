@@ -426,6 +426,7 @@
     <string name="dynamic_remove_school_tab_summary">Hides the campus entry on the dynamics page.</string>
     <string name="dynamic_force_old_tab_title">Force legacy tab bar</string>
     <string name="dynamic_force_old_tab_summary">Restores the legacy top tab bar on the dynamics page; restart Bilibili to take effect.</string>
+    <string name="dynamic_old_video_tab_title">Videos</string>
     <string name="playback_transparent_status_bar_title">Transparent player status bar</string>
     <string name="playback_transparent_status_bar_summary">Extends the video page under the status bar and makes it transparent. Some systems may still show status bar icons.</string>
     <string name="playback_portrait_control_title">Hide player portrait button</string>
