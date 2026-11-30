@@ -15,13 +15,17 @@ internal object CopyToastGate {
     @Volatile
     private var suppressUntil = 0L
 
+    /** 每次 arm 只吞掉一個 toast（宿主的「複製成功」），避免時間窗內其他提示一併消失。 */
+    private val pending = AtomicBoolean(false)
+
     /** 自由复制窗口里的“已复制”提示需要放行。 */
     private val allowOnce = ThreadLocal<Boolean>()
 
     private val installed = AtomicBoolean(false)
 
-    fun arm(durationMs: Long = 1500L) {
+    fun arm(durationMs: Long = 1000L) {
         suppressUntil = SystemClock.elapsedRealtime() + durationMs
+        pending.set(true)
     }
 
     fun allowNextToast() {
@@ -42,7 +46,7 @@ internal object CopyToastGate {
                 allowOnce.remove()
                 return@hookBefore
             }
-            if (SystemClock.elapsedRealtime() < suppressUntil) {
+            if (SystemClock.elapsedRealtime() < suppressUntil && pending.compareAndSet(true, false)) {
                 event.result = null
             }
         }

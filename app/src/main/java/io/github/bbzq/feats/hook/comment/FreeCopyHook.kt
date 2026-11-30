@@ -29,12 +29,9 @@ class FreeCopyHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private val allowOriginalCopy = ThreadLocal<Boolean>()
 
     override fun startHook() {
-        if (!ModuleSettings.isDisableLongPressCopyEnabled(prefs)) return
-
+        // 不在啟動時依開關提前返回：hook 內部每次讀取設定，切換開關無須重啟嗶哩嗶哩。
         CopyToastGate.install(env)
-        // 只有“长按自由复制”才需要跟踪前台 Activity 去弹预览窗口；
-        // 仅开“去除长按复制”时不注册生命周期回调。
-        if (isEnhancedCopyEnabled()) ensureActivityTracking()
+        ensureActivityTracking()
 
         val method = runCatching {
             ClipboardManager::class.java.getMethod("setPrimaryClip", ClipData::class.java)
