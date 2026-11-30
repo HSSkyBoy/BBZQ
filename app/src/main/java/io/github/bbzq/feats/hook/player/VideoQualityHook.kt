@@ -52,6 +52,10 @@ class VideoQualityHook(env: RoamingEnv) : BaseRoamingHook(env) {
             }
         }
 
+        if (halfScreenQuality != 0 || fullScreenQuality != 0) {
+            installedHooks += hookTheseus2QualityStrategy()
+        }
+
         StorySceneDetector.register(env.hostContext)
 
         // 1. VIP privilege spoofing for quality management classes:
@@ -113,5 +117,33 @@ class VideoQualityHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
 
         log("startHook: VideoQualityHook active halfQn=$halfScreenQuality fullQn=$fullScreenQuality fakeWifi=$fakeWifi highestBitrate=$unlockHighestBitrate hooks=$installedHooks")
+    }
+
+    /** theseus2 (9.20+) 的自動畫質範圍更新點：QualityStrategyService.m(PlayViewUniteReply, size, Z, Z) (#84)。 */
+    private fun hookTheseus2QualityStrategy(): Int {
+        val service = classLoader.findClassOrNull(THESEUS2_QUALITY_STRATEGY) ?: return 0
+        val update = service.declaredMethods.singleOrNull { method ->
+            val types = method.parameterTypes
+            !java.lang.reflect.Modifier.isStatic(method.modifiers) && method.returnType == Void.TYPE &&
+                types.size == 4 && types[0].name.endsWith("PlayViewUniteReply") &&
+                types[2] == Boolean::class.javaPrimitiveType && types[3] == Boolean::class.javaPrimitiveType
+        } ?: run {
+            log("VideoQualityHook: theseus2 QualityStrategyService update method not found")
+            return 0
+        }
+        env.hookAfter(update) { param ->
+            runCatching {
+                val owner = param.thisObject ?: return@runCatching
+                val landscape = env.hostContext.resources.configuration.orientation ==
+                    android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                val qn = if (landscape) ModuleSettings.getFullScreenQuality(prefs) else ModuleSettings.getHalfScreenQuality(prefs)
+                QualityRangePolicy.overrideStrategyStates(owner, qn)
+            }.onFailure { log("VideoQualityHook: theseus2 range override failed", it) }
+        }
+        return 1
+    }
+
+    private companion object {
+        const val THESEUS2_QUALITY_STRATEGY = "com.bilibili.ship.theseus2.united.page.videoquality.QualityStrategyService"
     }
 }
