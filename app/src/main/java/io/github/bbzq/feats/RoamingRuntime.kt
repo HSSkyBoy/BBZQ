@@ -29,6 +29,7 @@ import io.github.bbzq.feats.hook.home.HomeTopBarPurifyHook
 import io.github.bbzq.feats.hook.home.SearchPurifyHook
 import io.github.bbzq.feats.hook.live.LiveReservationHook
 import io.github.bbzq.feats.hook.live.LiveRoomBlurMaskHook
+import io.github.bbzq.feats.hook.live.LiveRoomQoePopupHook
 import io.github.bbzq.feats.hook.live.LiveRoomVerticalSwipeHook
 import io.github.bbzq.feats.hook.network.CustomCdnHook
 import io.github.bbzq.feats.hook.network.DownloadThreadHook
@@ -252,6 +253,7 @@ object RoamingRuntime {
                 ::CustomThemeHook,
                 ::BlockActivityMetaStickerHook,
                 ::LiveRoomBlurMaskHook,
+                ::LiveRoomQoePopupHook,
                 ::LiveReservationHook,
                 ::BackgroundPlayHook,
                 ::SplitScreenFullscreenHook,
