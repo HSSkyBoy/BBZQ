@@ -69,15 +69,4 @@ internal object BbzqLevelGate {
         }
     }
 
-    fun denialReason(): String? {
-        if (!enabled) return null
-        val ctx = appContext ?: return null
-        val cl = hostClassLoader ?: return null
-        val snapshot = HostAccountResolver.resolve(ctx, cl)
-        return when {
-            !snapshot.loggedIn -> "請先登入 B 站帳號（需 Lv2 及以上）"
-            snapshot.level < MIN_LEVEL -> "僅限 2 級及以上帳號使用（目前 Lv.${snapshot.level}）"
-            else -> null
-        }
-    }
 }

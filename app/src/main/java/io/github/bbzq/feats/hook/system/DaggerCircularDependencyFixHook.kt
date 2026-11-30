@@ -10,7 +10,6 @@ import io.github.bbzq.feats.getStaticObjectField
 import io.github.bbzq.feats.intercept
 import io.github.bbzq.feats.setObjectField
 import java.lang.reflect.InvocationTargetException
-import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
 class DaggerCircularDependencyFixHook(env: RoamingEnv) : BaseRoamingHook(env) {

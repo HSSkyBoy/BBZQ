@@ -1,9 +1,7 @@
 package io.github.bbzq.feats.hook.player
 
-import android.app.Application
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
-import io.github.bbzq.feats.HostAccountResolver
 import io.github.bbzq.feats.allMethods
 import io.github.bbzq.feats.callMethod
 import io.github.bbzq.feats.getObjectField
@@ -364,14 +362,6 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
         }.onFailure {
             log("TryFreeQuality request prep failed at ${request.javaClass.name}", it)
         }
-    }
-
-    private fun resolveWatermarkIdentity(): UserWatermarkIdentity {
-        val snapshot = HostAccountResolver.resolve(env.hostContext, classLoader)
-        return UserWatermarkIdentity(
-            uid = snapshot.uid,
-            userName = snapshot.userName,
-        )
     }
 
     private fun findActivity(context: android.content.Context?): android.app.Activity? {

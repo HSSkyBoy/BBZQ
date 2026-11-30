@@ -3,7 +3,6 @@ package io.github.bbzq.feats.hook.ad
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
@@ -147,5 +146,4 @@ class SkipVideoAdMarkerDrawableWrapper(
         unscheduleSelf(what)
     }
 
-    fun getWrappedDrawable(): Drawable = wrapped
 }

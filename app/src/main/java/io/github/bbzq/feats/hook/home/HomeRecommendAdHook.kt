@@ -709,7 +709,6 @@ class HomeRecommendAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         private const val CM_V2 = "cm_v2"
         private const val AD_GOTO_PREFIX = "ad_"
         private const val PICTURE_GOTO = "picture"
-        private const val AV_GOTO = "av"
         private const val LIVE_GOTO = "live"
         private const val KETANG_GOTO = "ketang"
         private const val VERTICAL_AV_GOTO = "vertical_av"

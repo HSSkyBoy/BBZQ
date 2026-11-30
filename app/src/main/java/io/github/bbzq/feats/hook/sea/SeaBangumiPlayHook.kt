@@ -19,7 +19,6 @@ import io.github.bbzq.feats.hook.network.SeaBangumiSession
 import io.github.bbzq.feats.hookBefore
 import io.github.bbzq.feats.intercept
 import java.lang.reflect.InvocationHandler
-import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
@@ -27,7 +26,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import okhttp3.Headers
 import org.json.JSONObject
 
 /**
@@ -658,7 +656,6 @@ class SeaBangumiPlayHook(env: RoamingEnv) : BaseRoamingHook(env) {
         const val UNITE_ASYNC_METHOD = "playViewUnite"
 
         const val KMP_MOSS_CLIENT = "kntr.base.moss.api.a"
-        val KMP_MOSS_CALLBACK_CANDIDATES = listOf("cbx0", "Kh1.h")
 
         const val MOSS_HANDLER = "com.bilibili.lib.moss.api.MossResponseHandler"
         const val BUSINESS_EXCEPTION = "com.bilibili.lib.moss.api.BusinessException"

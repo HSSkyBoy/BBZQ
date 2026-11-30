@@ -95,17 +95,6 @@ internal fun SettingsContentFactory.configBackupRows(): List<View> = listOf(
     createSymbolCacheRefreshRow(),
 )
 
-private fun SettingsContentFactory.hiddenFeaturesEntryRows(): List<View> {
-    return listOf(
-        createClickableInfoRow(
-            context.getString(R.string.hidden_features_entry_title),
-            "",
-        ) {
-            openPage(SettingsActivity.PAGE_HIDDEN_FEATURES)
-        },
-    )
-}
-
 internal fun SettingsContentFactory.hiddenFeaturesRows(): List<View> {
     val rows = mutableListOf<View>()
     val skipVisible = ModuleSettings.isSkipVideoAdSettingsVisible(prefs)

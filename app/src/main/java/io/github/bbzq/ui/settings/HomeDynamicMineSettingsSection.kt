@@ -579,9 +579,6 @@ private fun SettingsContentFactory.saveHiddenHomeComponents() {
 private fun SettingsContentFactory.selectedTagKeys(): Set<String> =
     tagCheckBoxes.filterValues { it.isChecked }.keys.toSet()
 
-private fun SettingsContentFactory.hiddenBottomBarItemIds(): Set<String> =
-    bottomBarItemCheckBoxes.filterValues { !it.isChecked }.keys.toSet()
-
 private fun SettingsContentFactory.collectHiddenBottomBarKeys(): Set<String> {
     val allKnown = ModuleSettings.getKnownBottomBarItems(prefs).mapNotNull(::parseBottomBarItem)
     val hiddenSet = mutableSetOf<String>()

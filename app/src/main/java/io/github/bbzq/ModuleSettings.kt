@@ -48,7 +48,6 @@ object ModuleSettings {
     const val KEY_PLAYER_LONG_PRESS_SPEED_LOCK_ENABLED = "player_long_press_speed_lock_enabled"
     const val KEY_PLAYER_CUSTOM_LONG_PRESS_SPEED_ENABLED = "player_custom_long_press_speed_enabled"
     const val KEY_PLAYER_CUSTOM_LONG_PRESS_SPEED_VALUE = "player_custom_long_press_speed_value"
-    const val KEY_FIX_LIVE_QUALITY_URL_ENABLED = "fix_live_quality_url_enabled"
     const val KEY_FAKE_WIFI_ENABLED = "fake_wifi_enabled"
     const val KEY_DISABLE_HALF_END_PAGE = "disable_half_end_page"
     const val KEY_DISABLE_ALL_END_PAGE = "disable_all_end_page"
@@ -157,7 +156,6 @@ object ModuleSettings {
     const val KEY_RESOLVER_CDN_AUTO = "resolver_cdn_auto"
     const val KEY_FULL_NUMBER_FORMAT_ENABLED = "full_number_format_enabled"
     const val KEY_SPACE_FIX_ENABLED = "space_fix_enabled"
-    const val KEY_UNLOCK_COMMENT_GIF_ENABLED = "unlock_comment_gif_enabled"
     const val KEY_LAST_ACCESS_KEY = "last_access_key"
     const val KEY_HOST_ACCOUNT_UID = "host_account_uid"
     const val KEY_HOST_ACCOUNT_NAME = "host_account_name"
@@ -208,8 +206,6 @@ object ModuleSettings {
         HOME_RECOMMEND_FILTER_LARGE_COVER,
     )
 
-    const val KEY_TARGET_APP_VERSION = "target_app_version"
-    const val CACHE_BILI_SETTINGS_ACTIVITY = "cache_settings_activity"
     const val KEY_RUNTIME_HOST_PACKAGE = "runtime_host_package"
     const val KEY_RUNTIME_HOST_VERSION_NAME = "runtime_host_version_name"
     const val KEY_RUNTIME_HOST_VERSION_CODE = "runtime_host_version_code"
@@ -362,7 +358,6 @@ object ModuleSettings {
         ExportableConfigSpec(KEY_PLAYER_CUSTOM_LONG_PRESS_SPEED_ENABLED, ExportableValueType.BOOLEAN) {
             it.getBoolean(KEY_PLAYER_CUSTOM_LONG_PRESS_SPEED_ENABLED, false)
         },
-        ExportableConfigSpec(KEY_FIX_LIVE_QUALITY_URL_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_FIX_LIVE_QUALITY_URL_ENABLED, false) },
         ExportableConfigSpec(KEY_CUSTOM_CDN_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_CUSTOM_CDN_ENABLED, false) },
         ExportableConfigSpec(KEY_CDN_WIFI_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_CDN_WIFI_ENABLED, false) },
         ExportableConfigSpec(KEY_CDN_CELLULAR_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_CDN_CELLULAR_ENABLED, false) },
@@ -437,7 +432,6 @@ object ModuleSettings {
         ExportableConfigSpec(KEY_SEA_RESOLVER_SEND_ACCESS_KEY, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_SEA_RESOLVER_SEND_ACCESS_KEY, false) },
         ExportableConfigSpec(KEY_FULL_NUMBER_FORMAT_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_FULL_NUMBER_FORMAT_ENABLED, false) },
         ExportableConfigSpec(KEY_SPACE_FIX_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_SPACE_FIX_ENABLED, true) },
-        ExportableConfigSpec(KEY_UNLOCK_COMMENT_GIF_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_UNLOCK_COMMENT_GIF_ENABLED, false) },
         ExportableConfigSpec(KEY_HIDE_DESKTOP_ICON, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_HIDE_DESKTOP_ICON, false) },
         ExportableConfigSpec(KEY_ACCEPT_PRERELEASE_UPDATE, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_ACCEPT_PRERELEASE_UPDATE, false) },
         ExportableConfigSpec(KEY_COMMENT_DISABLE, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_COMMENT_DISABLE, false) },
@@ -697,19 +691,6 @@ object ModuleSettings {
     fun getSkipVideoAdMode(prefs: SharedPreferences, category: String): SkipVideoAdMode =
         resolveSkipVideoAdMode(prefs, category)
 
-    fun getSkipVideoAdModeCached(prefs: SharedPreferences, category: String): SkipVideoAdMode =
-        getSkipVideoAdCache(prefs).modes[category] ?: SkipVideoAdMode.IGNORE
-
-    fun getSkipVideoAdCategories(prefs: SharedPreferences): Set<String> =
-        skipVideoAdCategories
-            .asSequence()
-            .filter { getSkipVideoAdMode(prefs, it.key) != SkipVideoAdMode.IGNORE }
-            .map { it.key }
-            .toSet()
-
-    fun getSkipVideoAdCategoriesCached(prefs: SharedPreferences): Set<String> =
-        getSkipVideoAdCache(prefs).enabledCategories
-
     fun isSkipVideoAdSettingsVisible(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_SKIP_VIDEO_AD_SETTINGS_VISIBLE, false)
 
@@ -743,9 +724,6 @@ object ModuleSettings {
     fun setShareRedirectToOverflowEnabled(prefs: SharedPreferences, enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SHARE_REDIRECT_TO_OVERFLOW_ENABLED, enabled).apply()
     }
-
-    fun isFixLiveQualityUrlEnabled(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(KEY_FIX_LIVE_QUALITY_URL_ENABLED, false)
 
     fun isDisableHalfEndPage(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_DISABLE_HALF_END_PAGE, false)
@@ -781,9 +759,6 @@ object ModuleSettings {
         CdnEndpoint("hwov（华为海外）", "upos-sz-mirrorhwov.bilivideo.com"),
         CdnEndpoint("hk_bcache（Bilibili 海外）", "cn-hk-eq-bcache-01.bilivideo.com"),
     )
-
-    fun isCustomCdnEnabled(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(KEY_CUSTOM_CDN_ENABLED, false) && getCustomCdnHost(prefs) != null
 
     fun getCustomCdnHost(prefs: SharedPreferences): String? =
         normalizeCdnHost(prefs.getString(KEY_CUSTOM_CDN_HOST, null))
@@ -1305,9 +1280,6 @@ object ModuleSettings {
 
     fun isSpaceFixEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_SPACE_FIX_ENABLED, false)
-
-    fun isUnlockCommentGifEnabled(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(KEY_UNLOCK_COMMENT_GIF_ENABLED, false)
 
     fun isHideDesktopIconEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_HIDE_DESKTOP_ICON, false)

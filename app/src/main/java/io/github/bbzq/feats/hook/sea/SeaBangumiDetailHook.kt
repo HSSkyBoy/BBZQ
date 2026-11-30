@@ -533,7 +533,6 @@ class SeaBangumiDetailHook(env: RoamingEnv) : BaseRoamingHook(env) {
         const val SEASON_SECTIONS_ASYNC_METHOD = "seasonSectionsForCache"
 
         const val KMP_MOSS_CLIENT = "kntr.base.moss.api.a"
-        val KMP_MOSS_CALLBACK_CANDIDATES = listOf("cbx0", "Kh1.h")
         const val MOSS_HANDLER = "com.bilibili.lib.moss.api.MossResponseHandler"
 
         const val SEASON_APP_PATH = "pgc/view/v2/app/season"

@@ -73,19 +73,6 @@ internal object StorySceneDetector {
         return isStoryActivity(act)
     }
 
-    fun isStoryCall(maxDepth: Int = 15): Boolean {
-        if (isStoryForeground()) return true
-        val trace = Thread.currentThread().stackTrace
-        val limit = minOf(trace.size, maxDepth)
-        for (i in 0 until limit) {
-            val name = trace[i].className
-            if (!name.startsWith("io.github.bbzq.") && name.contains("story", ignoreCase = true)) {
-                return true
-            }
-        }
-        return false
-    }
-
     fun isStoryRequest(request: Any?): Boolean {
         if (request == null) return false
         if (isStoryForeground()) {

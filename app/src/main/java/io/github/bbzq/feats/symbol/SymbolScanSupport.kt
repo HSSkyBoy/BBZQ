@@ -107,29 +107,6 @@ internal fun Class<*>?.installWeight(vararg methods: Method?): Int =
 internal fun Class<*>?.installWeight(methods: List<Method>, vararg moreMethods: Method?): Int =
     if (this == null) 0 else declaredConstructors.size + methods.size + moreMethods.count { it != null }
 
-private fun MutableList<Method>.addParserMethod(
-    classLoader: ClassLoader,
-    className: String,
-    methodName: String,
-    vararg parameterTypeNames: String,
-) {
-    val type = classLoader.loadClassOrNull(className) ?: return
-    val parameterTypes = parameterTypeNames.map { resolveParameterType(classLoader, it) }
-        .takeIf { it.none { resolved -> resolved == null } }
-        ?.filterNotNull()
-        ?.toTypedArray()
-        ?: return
-    val method = type.allMethods().firstOrNull {
-        it.name == methodName && it.parameterTypes.contentEquals(parameterTypes)
-    } ?: return
-    add(method)
-}
-
-private fun resolveParameterType(classLoader: ClassLoader, typeName: String): Class<*>? = when (typeName) {
-    "int" -> Int::class.javaPrimitiveType
-    else -> classLoader.loadClassOrNull(typeName)
-}
-
 internal fun Class<*>.noArgMethod(name: String): Method? =
     allMethods().firstOrNull {
         it.name == name &&

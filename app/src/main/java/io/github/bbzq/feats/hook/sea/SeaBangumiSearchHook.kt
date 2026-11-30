@@ -1,7 +1,6 @@
 package io.github.bbzq.feats.hook.sea
 
 import android.os.Build
-import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import io.github.bbzq.ModuleSettings

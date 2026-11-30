@@ -3,11 +3,9 @@ package io.github.bbzq.feats.hook.player
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
 import io.github.bbzq.feats.RoamingEnv
-import io.github.bbzq.feats.allFields
 import io.github.bbzq.feats.hookAfter
 import io.github.bbzq.feats.hookBefore
 import io.github.bbzq.feats.symbol.RestoredRelateResponseGetItemsSymbols
-import io.github.bbzq.feats.symbol.RestoredVideoDetailRelateFeedSymbols
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier

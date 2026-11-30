@@ -10,13 +10,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -32,11 +30,7 @@ import io.github.bbzq.feats.HostUserAgent
 import io.github.bbzq.feats.hook.ad.SkipVideoAdState
 import io.github.bbzq.ui.settings.dp
 import java.lang.ref.WeakReference
-import java.util.Collections
 import java.util.Locale
-import java.util.WeakHashMap
-import kotlin.collections.ArrayDeque
-import kotlin.math.max
 
 internal class VideoStatsOverlayController(
     private val application: Application,

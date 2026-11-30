@@ -12,13 +12,10 @@ import io.github.bbzq.feats.RoamingEnv
 import io.github.bbzq.feats.findClassOrNull
 import io.github.bbzq.feats.hookAfter
 import io.github.bbzq.feats.hookBefore
-import java.lang.reflect.Modifier
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
 class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
-
-    private var currentMediaKey: String? = null
 
     companion object {
         var activeCompatSessionRef: java.lang.ref.WeakReference<Any>? = null

@@ -1,7 +1,6 @@
 package io.github.bbzq.feats.hook.system
 
 import android.app.Activity
-import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
 import io.github.bbzq.ModuleSettings

@@ -90,9 +90,6 @@ object RoamingRuntime {
     fun isProcessSupported(packageName: String, processName: String): Boolean =
         resolveProcessScope(packageName, processName) != ProcessScope.UNSUPPORTED
 
-    fun isSymbolResolverProcess(packageName: String, processName: String): Boolean =
-        resolveProcessScope(packageName, processName) != ProcessScope.UNSUPPORTED
-
     fun start(
         xposed: XposedInterface,
         packageName: String,

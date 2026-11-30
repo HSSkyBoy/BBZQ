@@ -11,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import io.github.bbzq.feats.safeInvoke
-import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import rikka.shizuku.Shizuku
@@ -29,22 +28,6 @@ object RootUtils {
         "com.bilibili.app.blue",
         "com.bilibili.app.in",
     )
-
-    fun isRootAvailable(): Boolean {
-        val paths = System.getenv("PATH")?.split(":") ?: listOf(
-            "/system/bin",
-            "/system/xbin",
-            "/sbin",
-            "/system/sd/xbin",
-            "/system/bin/failsafe",
-            "/data/local/xbin",
-            "/data/local/bin",
-            "/data/local",
-            "/system/xbin/su",
-            "/system/bin/su",
-        )
-        return paths.any { dir -> File(dir, "su").exists() }
-    }
 
     fun isPackageInstalled(pm: PackageManager, packageName: String): Boolean {
         return runCatching {

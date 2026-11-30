@@ -1,7 +1,6 @@
 package io.github.bbzq.feats
 
 import io.github.libxposed.api.XposedInterface
-import java.lang.reflect.Constructor
 import java.lang.reflect.Executable
 import java.lang.reflect.Method
 
@@ -197,16 +196,6 @@ fun RoamingEnv.hookAfterMethod(
     return if (hookAfter(method, hooker)) 1 else 0
 }
 
-fun RoamingEnv.replaceMethod(
-    type: Class<*>,
-    methodName: String,
-    vararg parameterTypes: Class<*>,
-    replacer: Replacer,
-): Int {
-    val method = type.findMethodOrNull(methodName, *parameterTypes) ?: return 0
-    return if (replace(method, replacer)) 1 else 0
-}
-
 fun RoamingEnv.hookBeforeAllMethods(type: Class<*>, methodName: String?, hooker: Hooker): Int {
     val methods = runCatching {
         type.allMethods()
@@ -215,16 +204,6 @@ fun RoamingEnv.hookBeforeAllMethods(type: Class<*>, methodName: String?, hooker:
             .toList()
     }.getOrElse { emptyList() }
     return methods.count { hookBefore(it, hooker) }
-}
-
-fun RoamingEnv.hookAfterAllMethods(type: Class<*>, methodName: String?, hooker: Hooker): Int {
-    val methods = runCatching {
-        type.allMethods()
-            .filter { methodName == null || it.name == methodName }
-            .distinctBy(Method::toGenericString)
-            .toList()
-    }.getOrElse { emptyList() }
-    return methods.count { hookAfter(it, hooker) }
 }
 
 fun RoamingEnv.hookBeforeAllConstructors(type: Class<*>, hooker: Hooker): Int {
@@ -239,17 +218,6 @@ fun RoamingEnv.hookAfterAllConstructors(type: Class<*>, hooker: Hooker): Int {
         type.declaredConstructors.onEach { it.isAccessible = true }
     }.getOrElse { emptyArray() }
     return constructors.count { hookAfter(it, hooker) }
-}
-
-fun RoamingEnv.hookBeforeConstructor(
-    type: Class<*>,
-    vararg parameterTypes: Class<*>,
-    hooker: Hooker,
-): Int {
-    val constructor = runCatching {
-        type.getDeclaredConstructor(*parameterTypes).apply { isAccessible = true }
-    }.getOrNull() ?: return 0
-    return if (hookBefore(constructor, hooker)) 1 else 0
 }
 
 private fun Class<*>.findMethodOrNull(name: String, vararg parameterTypes: Class<*>): Method? {

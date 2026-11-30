@@ -202,15 +202,6 @@ data class SettingsSymbols(
         .put("preferenceClassName", preferenceClassName)
         .put("evidence", evidence)
 
-    fun restoreFragmentMethods(classLoader: ClassLoader): List<Method> =
-        fragmentMethods.mapNotNull { descriptor ->
-            val owner = classLoader.loadClassOrNull(descriptor.declaringClassName) ?: return@mapNotNull null
-            descriptor.restore(owner)
-        }
-
-    fun restorePreferenceClass(classLoader: ClassLoader): Class<*>? =
-        classLoader.loadClassOrNull(preferenceClassName)
-
     companion object {
         fun fromJson(obj: JSONObject): SettingsSymbols = SettingsSymbols(
             fragmentMethods = obj.optJSONArray("fragmentMethods").toList { MethodDescriptor.fromJson(it) },
