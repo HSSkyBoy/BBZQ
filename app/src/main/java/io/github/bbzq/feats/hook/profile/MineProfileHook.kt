@@ -143,11 +143,7 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 }
             }
 
-            val hidden = if (ModuleSettings.isCustomMineComponentHideEnabled(prefs)) {
-                ModuleSettings.getHiddenMineComponents(prefs)
-            } else {
-                emptySet()
-            }
+            val hidden = ModuleSettings.mineComponentFilter(prefs)
             val titles = linkedSetOf<String>()
             val kept = ArrayList<Any?>(masterSnapshot.size)
 
@@ -344,11 +340,7 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     private fun purifyMineData(mineData: Any) = runCatching {
         val components = linkedSetOf<String>()
-        val hidden = if (ModuleSettings.isCustomMineComponentHideEnabled(prefs)) {
-            ModuleSettings.getHiddenMineComponents(prefs)
-        } else {
-            emptySet()
-        }
+        val hidden = ModuleSettings.mineComponentFilter(prefs)
 
         // AccountMineV2 structure: sectionListV2 -> itemList -> title
         val sectionListV2Field = runCatching { mineData.javaClass.getDeclaredField("sectionListV2").apply { isAccessible = true } }.getOrNull()

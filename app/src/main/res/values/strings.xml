@@ -456,6 +456,8 @@
     <string name="mine_component_hide_summary">打开“我的”页后，可按项目选择需要隐藏的服务入口。</string>
     <string name="mine_component_title">我的页组件</string>
     <string name="mine_component_unavailable_summary">暂无组件数据。请先打开一次哔哩哔哩“我的”页，再回来设置。</string>
+    <string name="mine_component_whitelist_title">白名单模式</string>
+    <string name="mine_component_whitelist_summary">只保留下方勾选的组件，B 站热更新新增的组件会自动隐藏。</string>
     <string name="mine_component_info_summary">勾选代表保留组件，取消勾选后将隐藏对应入口。</string>
     <string name="mine_component_picker_title">选择要隐藏的组件</string>
     <string name="mine_component_picker_summary">已隐藏 %1$d / %2$d 项</string>

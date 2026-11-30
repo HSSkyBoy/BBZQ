@@ -765,7 +765,11 @@ class SettingsContentFactory(
         }
         if (::mineComponentPickerSummary.isInitialized) {
             val components = mineComponentItems()
-            val hiddenCount = components.count { it.name in hiddenMineComponents }
+            val allowedMineComponents = ModuleSettings.getAllowedMineComponents(prefs)
+                .takeIf { ModuleSettings.isMineComponentWhitelistMode(prefs) && it.isNotEmpty() }
+            val hiddenCount = components.count {
+                if (allowedMineComponents != null) it.name !in allowedMineComponents else it.name in hiddenMineComponents
+            }
             mineComponentPickerSummary.text = context.getString(
                 R.string.mine_component_picker_summary,
                 hiddenCount,

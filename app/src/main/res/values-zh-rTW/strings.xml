@@ -418,6 +418,8 @@
     <string name="mine_component_hide_summary">開啟「我的」頁後，可依項目選擇要隱藏的服務入口。</string>
     <string name="mine_component_title">我的頁元件</string>
     <string name="mine_component_unavailable_summary">暫無元件資料。請先開啟一次嗶哩嗶哩「我的」頁，再回來設定。</string>
+    <string name="mine_component_whitelist_title">白名單模式</string>
+    <string name="mine_component_whitelist_summary">只保留下方勾選的元件，嗶哩嗶哩熱更新新增的元件會自動隱藏。</string>
     <string name="mine_component_info_summary">勾選代表保留元件，取消勾選後將隱藏對應入口。</string>
     <string name="mine_component_picker_title">選擇要隱藏的元件</string>
     <string name="mine_component_picker_summary">已隱藏 %1$d / %2$d 項</string>

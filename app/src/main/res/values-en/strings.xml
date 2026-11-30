@@ -411,6 +411,8 @@
     <string name="mine_component_hide_summary">After opening the Me page once, choose which service entries to hide.</string>
     <string name="mine_component_title">Me page components</string>
     <string name="mine_component_unavailable_summary">No component data yet. Open Bilibili\'s Me page once, then come back.</string>
+    <string name="mine_component_whitelist_title">Allowlist mode</string>
+    <string name="mine_component_whitelist_summary">Show only the checked components; new ones pushed by Bilibili are hidden automatically.</string>
     <string name="mine_component_info_summary">Checked components stay. Unchecked ones are hidden.</string>
     <string name="mine_component_picker_title">Choose components to hide</string>
     <string name="mine_component_picker_summary">%1$d / %2$d hidden</string>

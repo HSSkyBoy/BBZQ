@@ -183,6 +183,8 @@ object ModuleSettings {
     const val KEY_CUSTOM_MINE_COMPONENT_HIDE_ENABLED = "custom_mine_component_hide_enabled"
     const val KEY_HIDDEN_MINE_COMPONENTS = "hidden_mine_components"
     const val KEY_KNOWN_MINE_COMPONENTS = "known_mine_components"
+    const val KEY_MINE_COMPONENT_WHITELIST_MODE = "mine_component_whitelist_mode"
+    const val KEY_ALLOWED_MINE_COMPONENTS = "allowed_mine_components"
     const val MAX_HOME_RECOMMEND_TITLE_KEYWORDS = 64
 
     const val HOME_RECOMMEND_FILTER_AD = "ad"
@@ -451,6 +453,9 @@ object ModuleSettings {
         ExportableConfigSpec(KEY_CUSTOM_MINE_COMPONENT_HIDE_ENABLED, ExportableValueType.BOOLEAN) {
             it.getBoolean(KEY_CUSTOM_MINE_COMPONENT_HIDE_ENABLED, false)
         },
+        ExportableConfigSpec(KEY_MINE_COMPONENT_WHITELIST_MODE, ExportableValueType.BOOLEAN) {
+            it.getBoolean(KEY_MINE_COMPONENT_WHITELIST_MODE, false)
+        },
     )
 
     val exportableManualSpecs = buildList<ExportableConfigSpec> {
@@ -519,6 +524,9 @@ object ModuleSettings {
         })
         add(ExportableConfigSpec(KEY_HIDDEN_MINE_COMPONENTS, ExportableValueType.STRING_SET) {
             it.getStringSet(KEY_HIDDEN_MINE_COMPONENTS, emptySet<String>())?.toSet() ?: emptySet<String>()
+        })
+        add(ExportableConfigSpec(KEY_ALLOWED_MINE_COMPONENTS, ExportableValueType.STRING_SET) {
+            it.getStringSet(KEY_ALLOWED_MINE_COMPONENTS, emptySet<String>())?.toSet() ?: emptySet<String>()
         })
         add(ExportableConfigSpec(KEY_HIDDEN_BOTTOM_BAR_ITEMS, ExportableValueType.STRING_SET) {
             it.getStringSet(KEY_HIDDEN_BOTTOM_BAR_ITEMS, emptySet<String>())?.toSet() ?: emptySet<String>()
@@ -978,6 +986,37 @@ object ModuleSettings {
         (prefs.getStringSet(KEY_HIDDEN_MINE_COMPONENTS, emptySet()) ?: emptySet())
             .filterNot(::isMineSettingsTitle)
             .toSet()
+
+    fun isMineComponentWhitelistMode(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_MINE_COMPONENT_WHITELIST_MODE, false)
+
+    fun getAllowedMineComponents(prefs: SharedPreferences): Set<String> =
+        (prefs.getStringSet(KEY_ALLOWED_MINE_COMPONENTS, emptySet()) ?: emptySet()).toSet()
+
+    /**
+     * 「我的」頁組件過濾規則。黑名單模式隱藏勾掉的項目；白名單模式只保留勾選的項目，
+     * 熱更新新增的組件預設隱藏 (#136)。白名單為空時不過濾，避免一開啟就清空整頁。
+     * 「設置」入口永遠保留。
+     */
+    class MineComponentFilter internal constructor(
+        private val allowed: Set<String>?,
+        private val hidden: Set<String>,
+    ) {
+        operator fun contains(title: String): Boolean = when {
+            isMineSettingsTitle(title) -> false
+            allowed != null -> title !in allowed
+            else -> title in hidden
+        }
+    }
+
+    fun mineComponentFilter(prefs: SharedPreferences): MineComponentFilter {
+        if (!isCustomMineComponentHideEnabled(prefs)) return MineComponentFilter(null, emptySet())
+        if (isMineComponentWhitelistMode(prefs)) {
+            val allowed = getAllowedMineComponents(prefs)
+            if (allowed.isNotEmpty()) return MineComponentFilter(allowed, emptySet())
+        }
+        return MineComponentFilter(null, getHiddenMineComponents(prefs))
+    }
 
     fun getKnownMineComponents(prefs: SharedPreferences): Set<String> =
         (knownMineComponentsCache
