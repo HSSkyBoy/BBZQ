@@ -15,6 +15,7 @@ import io.github.bbzq.feats.hook.ad.SkipVideoAdProgressHook
 import io.github.bbzq.feats.hook.ad.SplashAdHook
 import io.github.bbzq.feats.hook.ad.VideoDetailBannerAdHook
 import io.github.bbzq.feats.hook.comment.FreeCopyHook
+import io.github.bbzq.feats.hook.comment.CommentGifHook
 import io.github.bbzq.feats.hook.comment.VideoCommentHook
 import io.github.bbzq.feats.hook.extra.ReadEraHook
 import io.github.bbzq.feats.hook.extra.WoMicHook
@@ -244,6 +245,7 @@ object RoamingRuntime {
                 ::TeenagersModeHook,
                 ::BlockUpdateHook,
                 ::VideoCommentHook,
+                ::CommentGifHook,
                 ::FullNumberFormatHook,
                 ::SpaceFixHook,
                 ::MineProfileHook,

@@ -331,6 +331,12 @@ internal fun SettingsContentFactory.commentRows(): List<View> {
             false,
         ),
         createSwitchRow(
+            context.getString(R.string.unlock_comment_gif_title),
+            context.getString(R.string.unlock_comment_gif_summary),
+            ModuleSettings.KEY_UNLOCK_COMMENT_GIF_ENABLED,
+            false,
+        ),
+        createSwitchRow(
             context.getString(R.string.comment_no_hotspot_title),
             context.getString(R.string.comment_no_hotspot_summary),
             ModuleSettings.KEY_COMMENT_NO_HOTSPOT,

@@ -404,6 +404,7 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
         ModuleSettings.KEY_COMMENT_NO_EMPTY_PAGE to false,
         ModuleSettings.KEY_COMMENT_NO_QOE to false,
         ModuleSettings.KEY_COMMENT_NO_OPERATION to false,
+        ModuleSettings.KEY_UNLOCK_COMMENT_GIF_ENABLED to false,
         ModuleSettings.KEY_COMMENT_NO_HOTSPOT to false,
     ),
     SettingsCategory.DYNAMIC to listOf(

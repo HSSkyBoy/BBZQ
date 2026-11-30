@@ -355,6 +355,8 @@
     <string name="comment_no_qoe_summary">Blocks experience feedback and survey pop-ups in comments.</string>
     <string name="comment_no_operation_title">Remove comment promotions</string>
     <string name="comment_no_operation_summary">Hides activity and promotion banners at the top of comments.</string>
+    <string name="unlock_comment_gif_title">Unlock comment GIFs</string>
+    <string name="unlock_comment_gif_summary">Play GIF thumbnails in comment images directly and remove the VIP-only corner badge.</string>
     <string name="comment_no_hotspot_title">Remove trending discussions in comments</string>
     <string name="comment_no_hotspot_summary">Hides trending discussion cards mixed into comments.</string>
     <string name="comment_keyword_filter_title">Filter comments by keyword</string>
