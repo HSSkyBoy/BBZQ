@@ -414,3 +414,40 @@ private val HOME_COMPONENT_LIFECYCLE_METHODS = listOf(
     "onViewCreated",
     "onResume",
 )
+
+internal fun scanHomeRecommendPreload(
+    classLoader: ClassLoader,
+    bridge: () -> DexKitBridge?,
+): SymbolScanResult<HomeRecommendPreloadSymbols> {
+    val fragment = classLoader.loadClassOrNull(PEGASUS_FRAGMENT)
+        ?: return SymbolScanResult.Missing("PegasusFragment not found")
+    val onViewCreated = fragment.declaredMethods.firstOrNull {
+        it.name == "onViewCreated" && it.parameterTypes.contentEquals(arrayOf(View::class.java, Bundle::class.java))
+    } ?: return SymbolScanResult.Missing("PegasusFragment.onViewCreated not found")
+    val current = bridge() ?: return SymbolScanResult.Missing("DexKitBridge unavailable")
+    val data = runCatching { current.getMethodData(onViewCreated) }.getOrNull()
+        ?: return SymbolScanResult.Missing("PegasusFragment.onViewCreated not indexed")
+    val listeners = data.invokes.asSequence()
+        .filter { it.isConstructor }
+        .mapNotNull { classLoader.loadClassOrNull(it.declaredClassName) }
+        .distinct()
+        .filter(::isHomeLoadMoreListenerType)
+        .toList()
+    val listener = listeners.singleOrNull()
+        ?: return SymbolScanResult.Missing("load-more listener candidates=${listeners.size}")
+    val symbols = HomeRecommendPreloadSymbols(listener.name, "PegasusFragment.onViewCreated -> ${listener.name}")
+    return SymbolScanResult.Found(symbols, listener.name, symbols.evidence)
+}
+
+/** RecyclerView.OnScrollListener 子類 + OnChildAttachStateChangeListener，且建構子只收一個 Function0（載入回呼）。 */
+internal fun isHomeLoadMoreListenerType(type: Class<*>): Boolean =
+    type.superclass?.name == RECYCLER_SCROLL_LISTENER &&
+        type.interfaces.any { it.name == RECYCLER_CHILD_ATTACH_LISTENER } &&
+        type.declaredConstructors.any {
+            it.parameterCount == 1 && Function0::class.java.isAssignableFrom(it.parameterTypes[0])
+        }
+
+private const val PEGASUS_FRAGMENT = "com.bilibili.pegasus.PegasusFragment"
+private const val RECYCLER_SCROLL_LISTENER = "androidx.recyclerview.widget.RecyclerView\$OnScrollListener"
+private const val RECYCLER_CHILD_ATTACH_LISTENER = "androidx.recyclerview.widget.RecyclerView\$OnChildAttachStateChangeListener"
+

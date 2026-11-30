@@ -311,3 +311,20 @@ data class RestoredHomeComponentHideSymbols(
     val baseHomeFragmentMethods: List<Method>,
     val componentCatalogMethod: Method?,
 )
+
+/** 首頁推薦「載入更多」監聽器：根包混淆名每版位移，改由 DexKit 從 PegasusFragment.onViewCreated 的建構呼叫定位。 */
+data class HomeRecommendPreloadSymbols(
+    val listenerClassName: String,
+    val evidence: String,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("listenerClassName", listenerClassName)
+        .put("evidence", evidence)
+
+    companion object {
+        fun fromJson(obj: JSONObject): HomeRecommendPreloadSymbols? =
+            obj.optString("listenerClassName").takeIf { it.isNotBlank() }?.let {
+                HomeRecommendPreloadSymbols(it, obj.optString("evidence", "-"))
+            }
+    }
+}

@@ -30,6 +30,7 @@ data class BiliHookSymbols(
     val bottomBar: BottomBarSymbols? = null,
     val homeRecommendFeed: HomeRecommendFeedSymbols? = null,
     val homeRecommendTabs: HomeRecommendTabSymbols? = null,
+    val homeRecommendPreload: HomeRecommendPreloadSymbols? = null,
     val homeComponentHide: HomeComponentHideSymbols? = null,
     val videoComment: VideoCommentSymbols? = null,
     val skipVideoAd: SkipVideoAdSymbols? = null,
@@ -75,6 +76,7 @@ data class BiliHookSymbols(
         .putOpt("bottomBar", bottomBar?.toJson())
         .putOpt("homeRecommendFeed", homeRecommendFeed?.toJson())
         .putOpt("homeRecommendTabs", homeRecommendTabs?.toJson())
+        .putOpt("homeRecommendPreload", homeRecommendPreload?.toJson())
         .putOpt("homeComponentHide", homeComponentHide?.toJson())
         .putOpt("videoComment", videoComment?.toJson())
         .putOpt("skipVideoAd", skipVideoAd?.toJson())
@@ -125,6 +127,8 @@ data class BiliHookSymbols(
                     bottomBar = obj.optJSONObject("bottomBar")?.let(BottomBarSymbols::fromJson),
                     homeRecommendFeed = obj.optJSONObject("homeRecommendFeed")?.let(HomeRecommendFeedSymbols::fromJson),
                     homeRecommendTabs = obj.optJSONObject("homeRecommendTabs")?.let(HomeRecommendTabSymbols::fromJson),
+                    homeRecommendPreload = obj.optJSONObject("homeRecommendPreload")
+                        ?.let(HomeRecommendPreloadSymbols::fromJson),
                     homeComponentHide = obj.optJSONObject("homeComponentHide")?.let(HomeComponentHideSymbols::fromJson),
                     videoComment = obj.optJSONObject("videoComment")?.let(VideoCommentSymbols::fromJson),
                     skipVideoAd = obj.optJSONObject("skipVideoAd")?.let(SkipVideoAdSymbols::fromJson),
@@ -146,7 +150,7 @@ data class BiliHookSymbols(
 }
 
 object DexKitRuleVersions {
-    const val CURRENT = 69
+    const val CURRENT = 70
 }
 
 data class HookPointStatus(

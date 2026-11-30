@@ -4,6 +4,7 @@ import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
 import io.github.bbzq.feats.RoamingEnv
 import io.github.bbzq.feats.hookAfter
+import io.github.bbzq.feats.symbol.isHomeLoadMoreListenerType
 import java.lang.reflect.Modifier
 
 /**
@@ -16,7 +17,12 @@ class HomeRecommendPreloadHook(env: RoamingEnv) : BaseRoamingHook(env) {
     override fun startHook() {
         if (env.processName != env.packageName || !ModuleSettings.isHomeRecommendPreloadEnabled(prefs)) return
 
-        val listenerClass = HOME_LOAD_MORE_LISTENERS.firstNotNullOfOrNull { name ->
+        // 優先使用 DexKit 從 PegasusFragment.onViewCreated 定位的類，不必每版手動補混淆名；
+        // 符號不可用時才回退到已知名稱清單。
+        val scanned = env.symbols?.homeRecommendPreload?.listenerClassName
+            ?.let { name -> runCatching { classLoader.loadClass(name) }.getOrNull() }
+            ?.takeIf(::isHomeLoadMoreListenerType)
+        val listenerClass = scanned ?: HOME_LOAD_MORE_LISTENERS.firstNotNullOfOrNull { name ->
             runCatching { classLoader.loadClass(name) }.getOrNull()
                 ?.takeIf { name == LEGACY_LOAD_MORE_LISTENER || isLoadMoreListener(it) }
         } ?: run {
@@ -49,7 +55,7 @@ class HomeRecommendPreloadHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 }
             }.onFailure { log("HomeRecommendPreload failed to update prefetch distance", it) }
         }
-        log("HomeRecommendPreload set native prefetch distance to $TARGET_PREFETCH_DISTANCE")
+        log("HomeRecommendPreload set native prefetch distance to $TARGET_PREFETCH_DISTANCE via ${listenerClass.name} (scanned=${scanned != null})")
     }
 
     private fun isLoadMoreListener(type: Class<*>): Boolean =
