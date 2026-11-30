@@ -109,6 +109,12 @@ internal fun SettingsContentFactory.dynamicRows(): List<View> {
             false,
         ),
         createSwitchRow(
+            context.getString(R.string.dynamic_force_old_tab_title),
+            context.getString(R.string.dynamic_force_old_tab_summary),
+            ModuleSettings.KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED,
+            false,
+        ),
+        createSwitchRow(
             context.getString(R.string.dynamic_keyword_filter_title),
             context.getString(R.string.dynamic_keyword_filter_summary),
             ModuleSettings.KEY_DYNAMIC_KEYWORD_FILTER_ENABLED,

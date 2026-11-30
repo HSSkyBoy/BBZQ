@@ -25,7 +25,8 @@ class DynamicPageHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (env.processName != env.packageName) return
         val tabFeaturesEnabled = ModuleSettings.isDynamicPreferredVideoTabEnabled(prefs) ||
             ModuleSettings.isDynamicRemoveCityTabEnabled(prefs) ||
-            ModuleSettings.isDynamicRemoveSchoolTabEnabled(prefs)
+            ModuleSettings.isDynamicRemoveSchoolTabEnabled(prefs) ||
+            ModuleSettings.isDynamicForceOldTabEnabled(prefs)
         val keywordFilterEnabled = ModuleSettings.isDynamicKeywordFilterEnabled(prefs)
         if (!tabFeaturesEnabled && !keywordFilterEnabled) {
             log("startHook: DynamicPage disabled")
@@ -38,6 +39,7 @@ class DynamicPageHook(env: RoamingEnv) : BaseRoamingHook(env) {
             return
         }
 
+        val javaHooks = env.hookJavaDynamicTabs()
         val kotlinHooks = env.hookKotlinDynamicTabs()
         env.hookAfterMethod(Activity::class.java, "onResume") { param ->
             val activity = param.thisObject as? Activity ?: return@hookAfterMethod
@@ -64,7 +66,7 @@ class DynamicPageHook(env: RoamingEnv) : BaseRoamingHook(env) {
             log("DynamicPage Fragment.onViewCreated hook unavailable")
         }
 
-        log("startHook: DynamicPage Activity.onResume + Fragment.onViewCreated, Kotlin tab hooks=$kotlinHooks, keyword hooks=$keywordHooks")
+        log("startHook: DynamicPage Activity.onResume + Fragment.onViewCreated, Java tab hooks=$javaHooks, Kotlin tab hooks=$kotlinHooks, keyword hooks=$keywordHooks")
     }
 
     private fun scheduleSweep(activity: Activity, root: View, ownerName: String) {

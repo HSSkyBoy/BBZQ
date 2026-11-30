@@ -431,6 +431,8 @@
     <string name="dynamic_remove_city_tab_summary">隱藏動態頁裡的同城入口。</string>
     <string name="dynamic_remove_school_tab_title">移除校園標籤</string>
     <string name="dynamic_remove_school_tab_summary">隱藏動態頁裡的校園入口。</string>
+    <string name="dynamic_force_old_tab_title">強制舊版標籤列</string>
+    <string name="dynamic_force_old_tab_summary">動態頁標籤列強制恢復為舊版頂欄樣式；需要重新啟動嗶哩嗶哩後生效。</string>
     <string name="playback_transparent_status_bar_title">透明播放器狀態列</string>
     <string name="playback_transparent_status_bar_summary">影片詳情頁延伸到狀態列並將其設為透明；部分系統仍會顯示狀態列圖示。</string>
     <string name="playback_portrait_control_title">隱藏播放器直式按鈕</string>

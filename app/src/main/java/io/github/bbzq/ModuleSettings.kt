@@ -73,6 +73,7 @@ object ModuleSettings {
     const val KEY_DYNAMIC_PREFERRED_VIDEO_TAB_ENABLED = "dynamic_preferred_video_tab_enabled"
     const val KEY_DYNAMIC_REMOVE_CITY_TAB_ENABLED = "dynamic_remove_city_tab_enabled"
     const val KEY_DYNAMIC_REMOVE_SCHOOL_TAB_ENABLED = "dynamic_remove_school_tab_enabled"
+    const val KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED = "dynamic_force_old_tab_enabled"
     const val KEY_DYNAMIC_KEYWORD_FILTER_ENABLED = "dynamic_keyword_filter_enabled"
     const val KEY_DYNAMIC_KEYWORDS = "dynamic_keywords"
     const val MAX_DYNAMIC_KEYWORDS = 64
@@ -379,6 +380,9 @@ object ModuleSettings {
         },
         ExportableConfigSpec(KEY_DYNAMIC_REMOVE_SCHOOL_TAB_ENABLED, ExportableValueType.BOOLEAN) {
             it.getBoolean(KEY_DYNAMIC_REMOVE_SCHOOL_TAB_ENABLED, false)
+        },
+        ExportableConfigSpec(KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED, ExportableValueType.BOOLEAN) {
+            it.getBoolean(KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED, false)
         },
         ExportableConfigSpec(KEY_DYNAMIC_KEYWORD_FILTER_ENABLED, ExportableValueType.BOOLEAN) {
             it.getBoolean(KEY_DYNAMIC_KEYWORD_FILTER_ENABLED, false)
@@ -862,6 +866,9 @@ object ModuleSettings {
 
     fun isDynamicRemoveSchoolTabEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_DYNAMIC_REMOVE_SCHOOL_TAB_ENABLED, false)
+
+    fun isDynamicForceOldTabEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED, false)
 
     fun isDynamicKeywordFilterEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_DYNAMIC_KEYWORD_FILTER_ENABLED, false)
