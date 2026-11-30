@@ -571,6 +571,8 @@
     <string name="framework_gate_exit">Exit</string>
     <string name="component_pool_item_format">%1$s (%2$d modules)</string>
     <string name="home_status_connected">Connected to Bilibili %1$s</string>
+    <string name="home_status_stale">Last connected to Bilibili %1$s (installed: %2$s)</string>
+    <string name="settings_standalone_category_hint">Open BBZQ settings from inside Bilibili to edit this category</string>
     <string name="home_status_disconnected">Not connected to Bilibili</string>
     <string name="home_status_disconnected_hint">Open BBZQ from Bilibili\'s \"Settings &gt; Advanced settings\"</string>
     <string name="home_status_account">UID %1$s</string>

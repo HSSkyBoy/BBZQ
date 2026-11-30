@@ -578,6 +578,8 @@
     <string name="framework_gate_exit">離開</string>
     <string name="component_pool_item_format">%1$s（%2$d 個模組）</string>
     <string name="home_status_connected">已連線嗶哩嗶哩 %1$s</string>
+    <string name="home_status_stale">上次連線嗶哩嗶哩 %1$s（目前安裝 %2$s）</string>
+    <string name="settings_standalone_category_hint">請在嗶哩嗶哩內開啟 BBZQ 設定後再編輯此分類</string>
     <string name="home_status_disconnected">尚未連線嗶哩嗶哩</string>
     <string name="home_status_disconnected_hint">請在嗶哩嗶哩的「設定 → 進階設定」中進入 BBZQ</string>
     <string name="home_status_account">UID %1$s</string>

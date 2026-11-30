@@ -633,8 +633,41 @@ internal fun SettingsContentFactory.categoryEntryRows(general: Boolean): List<Vi
             category.iconRes,
             if (general) TileTone.GENERAL else TileTone.PAGE,
             countBadge = activeFeatureCount(category),
-        ) { openPage(category.page) }
+        ) {
+            if (hostEntry) {
+                openPage(category.page)
+            } else {
+                Toast.makeText(context, R.string.settings_standalone_category_hint, Toast.LENGTH_SHORT).show()
+            }
+        }.apply {
+            // 獨立入口沒有宿主執行資訊，分類頁無法編輯：置灰並在點擊時說明 (#140)
+            if (!hostEntry) alpha = STANDALONE_DISABLED_ALPHA
+        }
     }
+
+private const val STANDALONE_DISABLED_ALPHA = 0.45f
+
+/** 偏好中快取的宿主版本與目前實際安裝的版本不一致時，回傳實際安裝的版本名；一致或無法判斷時回傳 null。 */
+private fun SettingsContentFactory.installedHostVersionIfStale(cachedVersion: String): String? {
+    val packageName = prefs.getString(ModuleSettings.KEY_RUNTIME_HOST_PACKAGE, null)
+        ?.takeIf { it.isNotBlank() && it != UNKNOWN_RUNTIME_VALUE }
+        ?: HOST_DEFAULT_PACKAGE
+    val installed = runCatching {
+        val pm = context.packageManager
+        val info = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, 0)
+        }
+        info.versionName
+    }.getOrElse { error ->
+        return if (error is android.content.pm.PackageManager.NameNotFoundException) "-" else null
+    } ?: return null
+    return installed.takeIf { it != cachedVersion }
+}
+
+private const val HOST_DEFAULT_PACKAGE = "tv.danmaku.bili"
 
 internal fun SettingsContentFactory.createStatusCard(): View {
     val hostVersion = prefs.getString(ModuleSettings.KEY_RUNTIME_HOST_VERSION_NAME, null)
@@ -650,7 +683,9 @@ internal fun SettingsContentFactory.createStatusCard(): View {
         userName.isBlank() -> context.getString(R.string.home_status_account, uid)
         else -> context.getString(R.string.home_status_account_named, userName, uid)
     }
-    val connected = hostVersion != null
+    // 快取的執行資訊可能是舊版宿主留下的快照：版本與實際安裝不符時不可標示為「已連接」(#140)
+    val installedVersion = hostVersion?.let { installedHostVersionIfStale(it) }
+    val connected = hostVersion != null && installedVersion == null
     val statusIcon = ImageView(context).apply {
         setImageResource(if (connected) R.drawable.ic_status_check else R.drawable.ic_status_alert)
         setColorFilter(context.getColor(if (connected) R.color.status_ok_icon else R.color.status_warn_icon))
@@ -682,6 +717,8 @@ internal fun SettingsContentFactory.createStatusCard(): View {
                 TextView(context).apply {
                     text = if (connected) {
                         context.getString(R.string.home_status_connected, hostVersion)
+                    } else if (hostVersion != null && installedVersion != null) {
+                        context.getString(R.string.home_status_stale, hostVersion, installedVersion)
                     } else {
                         context.getString(R.string.home_status_disconnected)
                     }
