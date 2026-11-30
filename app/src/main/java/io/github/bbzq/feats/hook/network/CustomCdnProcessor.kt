@@ -24,50 +24,93 @@ object CustomCdnProcessor {
         if (hosts.isEmpty()) return
         val audioIndependent = ModuleSettings.isCdnAudioIndependent(prefs)
 
+        val rewritten = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>())
         runCatching {
             sequenceOf(
                 response.callMethod("getVideoInfo"),
                 response.callMethod("getVodInfo"),
                 response.callMethod("getViewInfo"),
                 response,
-            ).filterNotNull().distinct().forEach { rewriteVideoInfo(it, hosts, audioIndependent) }
+            ).filterNotNull().distinct().forEach { rewriteVideoInfo(it, hosts, audioIndependent, rewritten) }
         }.onFailure { log("CustomCdnProcessor: response rewrite failed", it) }
+        // KMP 回應（9.20+ 的 KPlayViewUniteReply）串流類與 oneof 包裝類名稱被混淆，
+        // 上面依方法名的路徑走不進去：改為按欄位深度走訪，遇到帶 getBaseUrl 的節點就改寫。
+        runCatching {
+            rewriteDeep(response, hosts, audioIndependent, rewritten, java.util.Collections.newSetFromMap(java.util.IdentityHashMap()), 0)
+        }.onFailure { log("CustomCdnProcessor: deep rewrite failed", it) }
     }
 
-    private fun rewriteVideoInfo(videoInfo: Any, hosts: List<String>, audioIndependent: Boolean) {
+    private const val MAX_DEPTH = 8
+
+    private fun rewriteDeep(
+        node: Any,
+        hosts: List<String>,
+        audioIndependent: Boolean,
+        rewritten: MutableSet<Any>,
+        visited: MutableSet<Any>,
+        depth: Int,
+    ) {
+        if (depth > MAX_DEPTH || !visited.add(node)) return
+        when (node) {
+            is Iterable<*> -> { node.forEach { child -> child?.let { rewriteDeep(it, hosts, audioIndependent, rewritten, visited, depth + 1) } }; return }
+            is Map<*, *> -> { node.values.forEach { child -> child?.let { rewriteDeep(it, hosts, audioIndependent, rewritten, visited, depth + 1) } }; return }
+        }
+        if (!node.javaClass.name.startsWith(PROTO_PACKAGE)) return
+        if (node.javaClass.methods.any { it.name == "getBaseUrl" && it.parameterCount == 0 && it.returnType == String::class.java }) {
+            if (rewritten.add(node) && (audioIndependent.not() || !isAudioItem(node))) rewriteUrlItem(node, hosts)
+            return
+        }
+        node.javaClass.allFields().forEach { field ->
+            if (Modifier.isStatic(field.modifiers) || field.type.isPrimitive || field.type == String::class.java) return@forEach
+            val child = runCatching { field.get(node) }.getOrNull() ?: return@forEach
+            rewriteDeep(child, hosts, audioIndependent, rewritten, visited, depth + 1)
+        }
+    }
+
+    /** 音訊項（KDashItem）沒有寬高；音訊獨立時保留原 CDN。 */
+    private fun isAudioItem(node: Any): Boolean =
+        node.javaClass.methods.none { it.name == "getWidth" && it.parameterCount == 0 }
+
+    private const val PROTO_PACKAGE = "com.bapis."
+
+    private fun rewriteVideoInfo(videoInfo: Any, hosts: List<String>, audioIndependent: Boolean, rewritten: MutableSet<Any>) {
         val streams = videoInfo.callMethod("getStreamListList")
             ?: videoInfo.callMethod("getStreamList")
         (streams as? Iterable<*>)?.forEach { stream ->
             stream ?: return@forEach
             listOf("getDashVideo", "getMultiDashVideo", "getSegmentVideo")
-                .forEach { getter -> stream.callMethod(getter)?.let { rewriteVideoContent(it, hosts) } }
+                .forEach { getter -> stream.callMethod(getter)?.let { rewriteVideoContent(it, hosts, rewritten) } }
             stream.callMethod("getContent")?.callMethod("getValue")
-                ?.let { rewriteVideoContent(it, hosts) }
-            if (!audioIndependent) rewriteAudioLists(stream, hosts)
+                ?.let { rewriteVideoContent(it, hosts, rewritten) }
+            if (!audioIndependent) rewriteAudioLists(stream, hosts, rewritten)
         }
-        if (!audioIndependent) rewriteAudioLists(videoInfo, hosts)
+        if (!audioIndependent) rewriteAudioLists(videoInfo, hosts, rewritten)
     }
 
-    private fun rewriteVideoContent(content: Any, hosts: List<String>) {
+    private fun rewriteVideoContent(content: Any, hosts: List<String>, rewritten: MutableSet<Any>) {
         if (content.callMethod("getBaseUrl") is String || content.callMethod("getUrl") is String) {
-            rewriteUrlItem(content, hosts)
+            rewriteOnce(content, hosts, rewritten)
         }
         val dashVideos = content.callMethod("getDashVideosList") ?: content.callMethod("getDashVideos")
         (dashVideos as? Iterable<*>)
-            ?.forEach { it?.let { item -> rewriteUrlItem(item, hosts) } }
+            ?.forEach { it?.let { item -> rewriteOnce(item, hosts, rewritten) } }
         val segments = content.callMethod("getSegmentList") ?: content.callMethod("getSegment")
         (segments as? Iterable<*>)
-            ?.forEach { it?.let { item -> rewriteUrlItem(item, hosts) } }
+            ?.forEach { it?.let { item -> rewriteOnce(item, hosts, rewritten) } }
     }
 
-    private fun rewriteAudioLists(owner: Any, hosts: List<String>) {
+    private fun rewriteAudioLists(owner: Any, hosts: List<String>, rewritten: MutableSet<Any>) {
         listOf("getDashAudioList", "getDashAudioListList", "getAudioDashVideoList", "getDashAudio")
             .forEach { getter ->
                 when (val result = owner.callMethod(getter)) {
-                    is Iterable<*> -> result.forEach { it?.let { item -> rewriteUrlItem(item, hosts) } }
-                    else -> result?.let { rewriteUrlItem(it, hosts) }
+                    is Iterable<*> -> result.forEach { it?.let { item -> rewriteOnce(item, hosts, rewritten) } }
+                    else -> result?.let { rewriteOnce(it, hosts, rewritten) }
                 }
             }
+    }
+
+    private fun rewriteOnce(item: Any, hosts: List<String>, rewritten: MutableSet<Any>) {
+        if (rewritten.add(item)) rewriteUrlItem(item, hosts)
     }
 
     private fun rewriteUrlItem(item: Any, hosts: List<String>) {
