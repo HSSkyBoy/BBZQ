@@ -410,17 +410,21 @@ private fun Method.isPausedPageRequestMethod(): Boolean =
         returnType == Any::class.java
 
 private fun findGeminiBindingComponentClass(classLoader: ClassLoader): Class<*>? {
-    for (className in GEMINI_BINDING_COMPONENT_CLASSES) {
-        val clazz = classLoader.loadClassOrNull(className) ?: continue
-        if (Modifier.isAbstract(clazz.modifiers) &&
-            clazz.allMethods().any { it.name == "createViewEntry" && it.parameterCount == 2 } &&
-            clazz.allMethods().any { it.name == "bindToView" && it.parameterCount == 2 }
-        ) {
-            return clazz
-        }
-    }
-    return GEMINI_BINDING_COMPONENT_CLASSES.firstNotNullOfOrNull(classLoader::loadClassOrNull)
+    // 基底類名每版混淆位移（9.21 為 k、9.22 為 j）：優先從未混淆的 RelateGameComponent 的父類推得。
+    val fromRelateGame = classLoader.loadClassOrNull(RELATE_GAME_COMPONENT_CLASS)
+        ?.let { generateSequence(it.superclass) { type -> type.superclass } }
+        ?.firstOrNull { it.isGeminiBindingComponentBase() }
+    if (fromRelateGame != null) return fromRelateGame
+    // 不再回退到「第一個能載入的候選」：名稱位移後那往往是無關類，會讓後續匹配錯位。
+    return GEMINI_BINDING_COMPONENT_CLASSES
+        .mapNotNull(classLoader::loadClassOrNull)
+        .firstOrNull { it.isGeminiBindingComponentBase() }
 }
+
+private fun Class<*>.isGeminiBindingComponentBase(): Boolean =
+    Modifier.isAbstract(modifiers) && name.startsWith("com.bilibili.app.gemini.ui.") &&
+        allMethods().any { it.name == "createViewEntry" && it.parameterCount == 2 } &&
+        allMethods().any { it.name == "bindToView" && it.parameterCount == 2 }
 
 private fun findRelateGameComponentClass(
     classLoader: ClassLoader,
@@ -800,6 +804,9 @@ private const val I_AD_MERCHANDISE = "com.bilibili.gripper.api.ad.biz.videodetai
 private const val RELATE_GAME_COMPONENT_PACKAGE =
     "com.bilibili.ship.theseus.united.page.intro.module.relate.game"
 
+private const val RELATE_GAME_COMPONENT_CLASS =
+    "com.bilibili.ship.theseus.united.page.intro.module.relate.game.RelateGameComponent"
+
 private val RELATE_GAME_COMPONENT_CANDIDATE_NAMES = listOf(
     "com.bilibili.ship.theseus.united.page.intro.module.relate.game.e",
     "com.bilibili.ship.theseus.united.page.intro.module.relate.game.d",
@@ -808,6 +815,7 @@ private val RELATE_GAME_COMPONENT_CANDIDATE_NAMES = listOf(
 )
 
 private val GEMINI_BINDING_COMPONENT_CLASSES = arrayOf(
+    "com.bilibili.app.gemini.ui.j",
     "com.bilibili.app.gemini.ui.l",
     "com.bilibili.app.gemini.ui.m",
     "com.bilibili.app.gemini.ui.k",
