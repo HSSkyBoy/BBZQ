@@ -28,6 +28,7 @@ import io.github.bbzq.prefs.AccessKeyRepository
 import io.github.bbzq.ui.MarkdownFormatter
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.PROJECT_REPOSITORY_URL
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.RELEASE_PAGE_URL
+import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.SPONSOR_BLOCK_CHANNEL_URL
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.SUPPORTED_HOST_PACKAGES
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.TELEGRAM_CHANNEL_URL
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.UNKNOWN_RUNTIME_VALUE
@@ -179,6 +180,12 @@ internal fun SettingsContentFactory.hiddenFeaturesRows(): List<View> {
 
 internal fun SettingsContentFactory.skipVideoAdCreditRows(): List<View> {
     return listOf(
+        createClickableInfoRow(
+            context.getString(R.string.skip_video_ad_channel_title),
+            context.getString(R.string.skip_video_ad_channel_summary),
+        ) {
+            openUrl(SPONSOR_BLOCK_CHANNEL_URL)
+        },
         createClickableInfoRow(
             context.getString(R.string.credits_title),
             context.getString(R.string.credits_summary),

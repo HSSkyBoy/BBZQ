@@ -231,10 +231,10 @@ class BilibiliSponsorBlock(
         private const val REQUEST_ORIGIN = "BBZQ"
         private const val USER_AGENT = "Mozilla/5.0 (Linux; Android; Xposed; NkBe) BBZQ/1.2.1"
 
+        // 原空降助手（bsbsb.top / bsbsb.xyz）已停更，改用社群接手的新服務。
         private val BASE_URLS = listOf(
-            "https://bsbsb.top/api/skipSegments/",
-            "https://www.bsbsb.xyz/api/skipSegments/",
-            "http://154.222.28.109/api/skipSegments/",
+            "https://bsb.prts.cc/api/skipSegments/",
+            "https://bsb.mugendaimewtype.com/api/skipSegments/",
             "https://bbzq.nkbe.top:9876/api/skipSegments/",
             "http://103.236.70.57:9876/api/skipSegments/",
         )

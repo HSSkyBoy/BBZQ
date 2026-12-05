@@ -838,6 +838,7 @@ class SettingsContentFactory(
     internal companion object {
         internal const val PROJECT_REPOSITORY_URL = "https://github.com/HSSkyBoy/BBZQ"
         internal const val TELEGRAM_CHANNEL_URL = "https://t.me/bbx_show"
+        internal const val SPONSOR_BLOCK_CHANNEL_URL = "https://t.me/ReBiliSponsorBlock"
         internal const val VERSION_TAP_WINDOW_MS = 1500L
         internal const val TITLE_KEYWORD_SUMMARY_MAX_ITEMS = 4
         internal const val UNKNOWN_RUNTIME_VALUE = "unknown"

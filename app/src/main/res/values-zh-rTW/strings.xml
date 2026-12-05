@@ -81,6 +81,8 @@
     <string name="skip_video_ad_category_state_off">空降助手已停用。建議先設定分類，再到上一頁開啟主開關。</string>
     <string name="skip_video_ad_category_back_title">返回功能開關</string>
     <string name="skip_video_ad_category_back_summary">返回上一層調整主開關及查看說明。</string>
+    <string name="skip_video_ad_channel_title">空降助手頻道</string>
+    <string name="skip_video_ad_channel_summary">@ReBiliSponsorBlock · 取得服務公告與最新位址</string>
     <string name="credits_title">專案鳴謝</string>
     <string name="credits_summary">空降助手參考了 hanydd/BilibiliSponsorBlock 專案的實作。點擊查看專案首頁。</string>
     <string name="api_docs_title">API 文件</string>

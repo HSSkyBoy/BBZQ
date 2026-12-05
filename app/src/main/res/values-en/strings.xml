@@ -81,6 +81,8 @@
     <string name="skip_video_ad_category_state_off">SponsorBlock is off. Configure the categories first, then turn on the main switch on the previous page.</string>
     <string name="skip_video_ad_category_back_title">Back to switch</string>
     <string name="skip_video_ad_category_back_summary">Go back to change the main switch and read the description.</string>
+    <string name="skip_video_ad_channel_title">SponsorBlock channel</string>
+    <string name="skip_video_ad_channel_summary">@ReBiliSponsorBlock · Service announcements and latest addresses</string>
     <string name="credits_title">Credits</string>
     <string name="credits_summary">SponsorBlock is based on hanydd/BilibiliSponsorBlock. Tap to open the project page.</string>
     <string name="api_docs_title">API docs</string>

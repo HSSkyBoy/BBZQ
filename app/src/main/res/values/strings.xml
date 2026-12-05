@@ -97,6 +97,8 @@
     <string name="skip_video_ad_category_state_off">空降助手已禁用。建议先配置分类，随后在上一页开启主开关。</string>
     <string name="skip_video_ad_category_back_title">返回功能开关</string>
     <string name="skip_video_ad_category_back_summary">返回上一级调整主开关及查看说明。</string>
+    <string name="skip_video_ad_channel_title">空降助手频道</string>
+    <string name="skip_video_ad_channel_summary">@ReBiliSponsorBlock · 获取服务公告与最新地址</string>
     <string name="credits_title">项目鸣谢</string>
     <string name="credits_summary">空降助手参考了 hanydd/BilibiliSponsorBlock 项目的实现。点击查看项目主页。</string>
     <string name="api_docs_title">API 文档</string>
