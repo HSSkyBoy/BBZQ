@@ -67,9 +67,11 @@
     <string name="skip_video_ad_function_title">About this feature</string>
     <string name="skip_video_ad_function_summary">Skips video segments by the categories you select, based on SponsorBlock data. Off by default.</string>
     <string name="skip_video_ad_enable_title">Enable SponsorBlock</string>
-    <string name="skip_video_ad_enable_summary">Handles video segments automatically according to the selected categories.</string>
+    <string name="skip_video_ad_enable_summary">Handles video segments automatically according to the selected categories. A “提交空降” link under the video description lets you submit segments.</string>
     <string name="skip_video_ad_auto_like_title">Like after skipping</string>
     <string name="skip_video_ad_auto_like_summary">Likes the video after an automatic skip or after you tap the skip prompt.</string>
+    <string name="skip_video_ad_report_views_title">Report skip counts</string>
+    <string name="skip_video_ad_report_views_summary">After skipping a segment, report one view to SponsorBlock so the submitter gets credit. No personal data is sent.</string>
     <string name="skip_video_ad_auto_like_disable_dialog_title">Notice</string>
     <string name="skip_video_ad_auto_like_disable_dialog_message">Skipping may need to like the video to work properly &gt;﹏&lt;</string>
     <string name="skip_video_ad_category_entry_title">Choose categories</string>

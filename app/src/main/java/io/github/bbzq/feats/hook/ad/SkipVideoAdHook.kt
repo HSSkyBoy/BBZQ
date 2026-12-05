@@ -316,6 +316,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
             }
         }
         val position = param.result.asLong() ?: return
+        SkipVideoAdState.recordPlayback(key, position, SkipVideoAdState.stateForKey(key)?.durationMs?.takeIf { it > 0L } ?: duration)
         val now = System.currentTimeMillis()
         val videoKey = SkipVideoAdState.playbackIdentityKey(key)
         val markerDetection = pendingMarkerDetections[videoKey]
@@ -539,6 +540,10 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val start = (segment.segment[0] * 1000).toLong()
             val end = (segment.segment[1] * 1000).toLong()
             if (end <= start) return@forEach
+            // 片段提交時記錄的影片時長與目前不符（重新上傳、剪輯），時間軸已對不上，不跳。
+            if (segment.videoDuration > 0 && videoDuration > 0 &&
+                kotlin.math.abs(segment.videoDuration * 1000L - videoDuration) > DURATION_MISMATCH_TOLERANCE_MS
+            ) return@forEach
 
             val playbackKey = SkipVideoAdState.playbackIdentityKey(state.key)
             val seekTarget = skipTargetAfter(end, videoDuration)
@@ -546,7 +551,10 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 SkipVideoAdMode.AUTO_SKIP -> {
                     if (!matchesSegmentScope(position, start, end, scope)) return@forEach
                     return seekPlayerTo(seekTarget, segment, state.key, controller).also { skipped ->
-                        if (skipped) requestAutoLikeAfterSkip(playbackKey)
+                        if (skipped) {
+                            requestAutoLikeAfterSkip(playbackKey)
+                            reportSegmentViewed(segment)
+                        }
                     }
                 }
                 SkipVideoAdMode.MANUAL_SKIP -> {
@@ -558,6 +566,12 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
             }
         }
         return false
+    }
+
+    /** 回報片段被跳過一次，計入提交者的貢獻；背景執行，不影響播放。 */
+    private fun reportSegmentViewed(segment: BilibiliSponsorBlock.Segment) {
+        if (segment.uuid.isBlank() || !ModuleSettings.isSponsorBlockReportViewsEnabled(prefs)) return
+        Thread({ BilibiliSponsorBlock.reportViewed(segment.uuid) }, "bbzq-sb-viewed").start()
     }
 
     private fun matchesSegmentScope(
@@ -847,6 +861,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
     ) {
         if (seekPlayerTo(position, segment, key, controller)) {
             requestAutoLikeAfterSkip(SkipVideoAdState.playbackIdentityKey(key))
+            reportSegmentViewed(segment)
         }
     }
 
@@ -1001,6 +1016,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         private const val SEGMENT_OPENING_WINDOW_MS = 3000L
         private const val MARKER_DETECTION_SETTLE_MS = 800L
         private const val POST_SKIP_PADDING_MS = 500L
+        private const val DURATION_MISMATCH_TOLERANCE_MS = 2000L
         private const val SKIP_COOLDOWN_MS = 1000L
         private const val MANUAL_PROMPT_DURATION_MS = 3000L
         private const val AUTO_LIKE_DELAY_MS = 400L

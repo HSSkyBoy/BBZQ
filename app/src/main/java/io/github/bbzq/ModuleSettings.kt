@@ -18,6 +18,7 @@ object ModuleSettings {
     const val KEY_SPLASH_AUTO_NIGHT_ENABLED = "splash_auto_night_enabled"
     const val KEY_SKIP_VIDEO_AD_ENABLED = "skip_video_ad_enabled"
     const val KEY_SKIP_VIDEO_AD_AUTO_LIKE_ENABLED = "skip_video_ad_auto_like_enabled"
+    const val KEY_SPONSOR_BLOCK_REPORT_VIEWS = "sponsor_block_report_views"
     const val KEY_SKIP_VIDEO_AD_CATEGORIES = "skip_video_ad_categories"
     const val KEY_SKIP_VIDEO_AD_MODE_PREFIX = "skip_video_ad_mode_"
     const val KEY_SKIP_VIDEO_AD_SETTINGS_VISIBLE = "skip_video_ad_settings_visible"
@@ -257,6 +258,7 @@ object ModuleSettings {
         SponsorBlockCategory("music_offtopic", "离题音乐", "与内容无关的纯音乐或演奏片段。", 0xFFFF9900.toInt(), 0xFFA6634A.toInt()),
         SponsorBlockCategory("poi_highlight", "精彩片段 / 高光", "值得直接空降或重点标记的内容。", 0xFFFF1684.toInt(), 0xFF9B044C.toInt()),
         SponsorBlockCategory("filler", "填充内容", "与主线关系较弱的灌水片段。", 0xFF7300FF.toInt(), 0xFF2E0066.toInt()),
+        SponsorBlockCategory("jumpscare", "惊吓片段", "突然的巨响、跳吓画面等容易引起不适的片段。", 0xFFD32F2F.toInt(), 0xFF7F1D1D.toInt()),
         SponsorBlockCategory("exclusive_access", "独家访问 / 抢先体验", "用于整段视频标签，例如仅限会员或抢先看的内容。", 0xFF008A5C.toInt(), 0xFF00543A.toInt()),
     )
 
@@ -300,6 +302,7 @@ object ModuleSettings {
         ExportableConfigSpec(KEY_SPLASH_AUTO_NIGHT_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_SPLASH_AUTO_NIGHT_ENABLED, false) },
         ExportableConfigSpec(KEY_SKIP_VIDEO_AD_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_SKIP_VIDEO_AD_ENABLED, false) },
         ExportableConfigSpec(KEY_SKIP_VIDEO_AD_AUTO_LIKE_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_SKIP_VIDEO_AD_AUTO_LIKE_ENABLED, false) },
+        ExportableConfigSpec(KEY_SPONSOR_BLOCK_REPORT_VIEWS, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_SPONSOR_BLOCK_REPORT_VIEWS, true) },
         ExportableConfigSpec(KEY_SKIP_VIDEO_AD_SETTINGS_VISIBLE, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_SKIP_VIDEO_AD_SETTINGS_VISIBLE, false) },
         ExportableConfigSpec(KEY_ACCESS_KEY_SETTINGS_VISIBLE, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_ACCESS_KEY_SETTINGS_VISIBLE, false) },
         ExportableConfigSpec(KEY_TRY_FREE_QUALITY_SETTINGS_VISIBLE, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_TRY_FREE_QUALITY_SETTINGS_VISIBLE, false) },
@@ -689,6 +692,27 @@ object ModuleSettings {
 
     fun isSkipVideoAdAutoLikeEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_SKIP_VIDEO_AD_AUTO_LIKE_ENABLED, false)
+
+    fun isSponsorBlockReportViewsEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_SPONSOR_BLOCK_REPORT_VIEWS, true)
+
+    /**
+     * 空降助手提交用的私有 userID（伺服器端會再雜湊後才公開）。首次使用時隨機產生，
+     * 長度滿足 SponsorBlockServer 的 minUserIDLength = 30。保存在宿主自己的私有
+     * SharedPreferences：模組遠端設定在部分框架下唯讀，寫入只會留在記憶體；
+     * 也不納入設定匯出，避免分享設定時外洩。
+     */
+    fun getOrCreateSponsorBlockUserId(hostContext: android.content.Context): String {
+        val store = hostContext.getSharedPreferences(SPONSOR_BLOCK_LOCAL_PREFS, android.content.Context.MODE_PRIVATE)
+        store.getString(SPONSOR_BLOCK_USER_ID, null)?.takeIf { it.length >= 30 }?.let { return it }
+        val generated = java.util.UUID.randomUUID().toString().replace("-", "") +
+            java.util.UUID.randomUUID().toString().replace("-", "")
+        store.edit().putString(SPONSOR_BLOCK_USER_ID, generated).apply()
+        return generated
+    }
+
+    private const val SPONSOR_BLOCK_LOCAL_PREFS = "bbzq_sponsor_block"
+    private const val SPONSOR_BLOCK_USER_ID = "user_id"
 
     fun getSkipVideoAdMode(prefs: SharedPreferences, category: String): SkipVideoAdMode =
         resolveSkipVideoAdMode(prefs, category)

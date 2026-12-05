@@ -67,9 +67,11 @@
     <string name="skip_video_ad_function_title">功能說明</string>
     <string name="skip_video_ad_function_summary">基於 SponsorBlock 資料，依勾選的分類自動跳過影片片段；功能預設關閉。</string>
     <string name="skip_video_ad_enable_title">啟用空降助手</string>
-    <string name="skip_video_ad_enable_summary">開啟後將依所選分類自動處理影片片段。</string>
+    <string name="skip_video_ad_enable_summary">開啟後將依所選分類自動處理影片片段。影片簡介下方會出現「提交空降」入口。</string>
     <string name="skip_video_ad_auto_like_title">跳過後自動按讚</string>
     <string name="skip_video_ad_auto_like_summary">自動跳過或手動點擊跳過提示後自動按讚。</string>
+    <string name="skip_video_ad_report_views_title">回報跳過次數</string>
+    <string name="skip_video_ad_report_views_summary">跳過片段後向空降助手回報一次觀看，計入提交者的貢獻統計。不含任何個人資訊。</string>
     <string name="skip_video_ad_auto_like_disable_dialog_title">注意</string>
     <string name="skip_video_ad_auto_like_disable_dialog_message">空降助手的跳過功能可能需要對影片按讚才能正常運作＞﹏＜</string>
     <string name="skip_video_ad_category_entry_title">進入分類設定</string>

@@ -3,8 +3,11 @@ package io.github.bbzq.feats
 import io.github.bbzq.BuildConfig
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -30,9 +33,13 @@ class BilibiliSponsorBlock(
 
     private fun getSegmentsWithFallback(hashPrefix: String, targetBvid: String): FetchResult {
         var lastResult: FetchResult? = null
-        for (baseUrl in BASE_URLS) {
+        for (baseUrl in orderedBaseUrls()) {
             val result = fetchSegments(buildRequest(baseUrl, hashPrefix), targetBvid)
             lastResult = result
+            if (result.status != FetchStatus.FAILED) {
+                // 有回應（含 404）的伺服器即視為可用，下次優先嘗試，減少主站故障時的逐一重試。
+                preferredBaseUrl = baseUrl
+            }
             if (result.status != FetchStatus.FAILED && result.status != FetchStatus.NOT_FOUND) {
                 return result
             }
@@ -42,7 +49,7 @@ class BilibiliSponsorBlock(
 
     private fun buildRequest(baseUrl: String, hashPrefix: String): Request =
         Request.Builder()
-            .url("$baseUrl$hashPrefix")
+            .url("$baseUrl$SKIP_SEGMENTS_PATH/$hashPrefix")
             .header("accept", "application/json")
             .header("origin", REQUEST_ORIGIN)
             .header("user-agent", USER_AGENT)
@@ -225,18 +232,110 @@ class BilibiliSponsorBlock(
         FAILED,             // 網路連線失敗或非預期 HTTP 錯誤碼
     }
 
-    private companion object {
+    /** 提交結果；[message] 為伺服器回傳的錯誤說明或網路錯誤。 */
+    data class SubmitResult(val success: Boolean, val httpStatusCode: Int?, val uuid: String?, val message: String)
+
+    companion object {
         private const val ACTION_SKIP = "skip"
+        private const val SKIP_SEGMENTS_PATH = "/api/skipSegments"
+        private const val VIEWED_PATH = "/api/viewedVideoSponsorTime"
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        /** 上次有回應的伺服器，查詢與回報時優先使用。 */
+        @Volatile
+        private var preferredBaseUrl: String? = null
+
+        private fun orderedBaseUrls(): List<String> {
+            val preferred = preferredBaseUrl ?: return BASE_URLS
+            return listOf(preferred) + (BASE_URLS - preferred)
+        }
+
+        /**
+         * 回報片段被跳過一次（SponsorBlockServer `POST /api/viewedVideoSponsorTime?UUID=`），
+         * 計入提交者的貢獻統計。只送往取得片段的伺服器，失敗不重試。
+         */
+        fun reportViewed(uuid: String) {
+            if (uuid.isBlank()) return
+            val baseUrl = preferredBaseUrl ?: return
+            val url = "$baseUrl$VIEWED_PATH".toHttpUrlOrNull()?.newBuilder()
+                ?.addQueryParameter("UUID", uuid)
+                ?.build() ?: return
+            val request = Request.Builder()
+                .url(url)
+                .post(ByteArray(0).toRequestBody(null))
+                .header("origin", REQUEST_ORIGIN)
+                .header("user-agent", USER_AGENT)
+                .build()
+            runCatching { httpClient.newCall(request).execute().close() }
+        }
+
+        /**
+         * 提交片段（SponsorBlockServer `POST /api/skipSegments`）。BSB 服務端在上游格式外
+         * 以 `cid` 區分分 P。依序嘗試各伺服器，第一個給出 HTTP 回應者即為結果，
+         * 不重複提交到多個伺服器。
+         */
+        fun submit(
+            bvid: String,
+            cid: String,
+            userId: String,
+            videoDurationSec: Double,
+            startSec: Double,
+            endSec: Double,
+            category: String,
+        ): SubmitResult {
+            val body = JSONObject()
+                .put("videoID", bvid)
+                .put("cid", cid)
+                .put("userID", userId)
+                .put("userAgent", "BBZQ/${BuildConfig.RELEASE_NAME}")
+                .put("videoDuration", videoDurationSec)
+                .put(
+                    "segments",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("segment", JSONArray().put(startSec).put(endSec))
+                            .put("category", category)
+                            .put("actionType", ACTION_SKIP),
+                    ),
+                )
+                .toString()
+                .toRequestBody(JSON_MEDIA_TYPE)
+            var lastError = "无法连接任何空降助手服务器"
+            for (baseUrl in orderedBaseUrls()) {
+                val request = Request.Builder()
+                    .url("$baseUrl$SKIP_SEGMENTS_PATH")
+                    .post(body)
+                    .header("accept", "application/json")
+                    .header("origin", REQUEST_ORIGIN)
+                    .header("user-agent", USER_AGENT)
+                    .header("x-ext-version", BuildConfig.RELEASE_NAME)
+                    .build()
+                try {
+                    httpClient.newCall(request).execute().use { response ->
+                        val text = response.body.string()
+                        if (!response.isSuccessful) {
+                            return SubmitResult(false, response.code, null, text.trim().take(300).ifBlank { "HTTP ${response.code}" })
+                        }
+                        val uuid = runCatching { JSONArray(text).optJSONObject(0)?.optString("UUID") }.getOrNull()
+                        preferredBaseUrl = baseUrl
+                        return SubmitResult(true, response.code, uuid?.takeIf { it.isNotBlank() }, "提交成功")
+                    }
+                } catch (error: Exception) {
+                    lastError = error.message ?: error.javaClass.simpleName
+                }
+            }
+            return SubmitResult(false, null, null, lastError)
+        }
         private const val HASH_PREFIX_LENGTH = 4
         private const val REQUEST_ORIGIN = "BBZQ"
-        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android; Xposed; NkBe) BBZQ/1.2.1"
+        private val USER_AGENT = "Mozilla/5.0 (Linux; Android; Xposed; NkBe) BBZQ/${BuildConfig.RELEASE_NAME}"
 
         // 原空降助手（bsbsb.top / bsbsb.xyz）已停更，改用社群接手的新服務。
         private val BASE_URLS = listOf(
-            "https://bsb.prts.cc/api/skipSegments/",
-            "https://bsb.mugendaimewtype.com/api/skipSegments/",
-            "https://bbzq.nkbe.top:9876/api/skipSegments/",
-            "http://103.236.70.57:9876/api/skipSegments/",
+            "https://bsb.prts.cc",
+            "https://bsb.mugendaimewtype.com",
+            "https://bbzq.nkbe.top:9876",
+            "http://103.236.70.57:9876",
         )
 
         private val httpClient by lazy {

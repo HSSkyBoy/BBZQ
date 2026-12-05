@@ -49,6 +49,18 @@ object SkipVideoAdState {
         return String(result)
     }
 
+    /** 最近一次觀察到的播放進度，供提交片段時預填時間。 */
+    data class PlaybackSnapshot(val identity: VideoIdentity, val positionMs: Long, val durationMs: Long)
+
+    @Volatile
+    var lastPlayback: PlaybackSnapshot? = null
+        private set
+
+    fun recordPlayback(key: String, positionMs: Long, durationMs: Long) {
+        val identity = identityForKey(playbackIdentityKey(key)) ?: return
+        lastPlayback = PlaybackSnapshot(identity, positionMs, durationMs)
+    }
+
     fun activateVideo(identity: VideoIdentity): String {
         identities[identity.key] = identity
         return identity.key

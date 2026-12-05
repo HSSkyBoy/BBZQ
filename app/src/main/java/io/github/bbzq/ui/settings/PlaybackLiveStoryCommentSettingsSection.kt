@@ -365,6 +365,12 @@ internal fun SettingsContentFactory.skipVideoAdOverviewRows(): List<View> {
         ) {
             skipVideoAdAutoLikeSwitch = it
         },
+        createSwitchRow(
+            context.getString(R.string.skip_video_ad_report_views_title),
+            context.getString(R.string.skip_video_ad_report_views_summary),
+            ModuleSettings.KEY_SPONSOR_BLOCK_REPORT_VIEWS,
+            true,
+        ),
         createClickableInfoRow(
             context.getString(R.string.skip_video_ad_category_entry_title),
             context.getString(R.string.skip_video_ad_category_entry_summary),

@@ -83,9 +83,11 @@
     <string name="skip_video_ad_function_title">功能说明</string>
     <string name="skip_video_ad_function_summary">基于 SponsorBlock 数据，根据勾选的分类自动跳过视频片段；功能默认关闭。</string>
     <string name="skip_video_ad_enable_title">启用空降助手</string>
-    <string name="skip_video_ad_enable_summary">开启后将根据所选分类自动处理视频片段。</string>
+    <string name="skip_video_ad_enable_summary">开启后将根据所选分类自动处理视频片段。视频简介下方会出现「提交空降」入口。</string>
     <string name="skip_video_ad_auto_like_title">跳过后自动点赞</string>
     <string name="skip_video_ad_auto_like_summary">自动跳过或手动点击跳过提示后自动点赞。</string>
+    <string name="skip_video_ad_report_views_title">回报跳过次数</string>
+    <string name="skip_video_ad_report_views_summary">跳过片段后向空降助手回报一次观看，计入提交者的贡献统计。不包含任何个人信息。</string>
     <string name="skip_video_ad_auto_like_disable_dialog_title">注意</string>
     <string name="skip_video_ad_auto_like_disable_dialog_message">空降助手跳过功能可能需要向视频点赞才能正常运行＞﹏＜</string>
     <string name="skip_video_ad_category_entry_title">进入分类设定</string>

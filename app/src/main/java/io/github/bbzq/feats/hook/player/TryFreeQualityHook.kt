@@ -29,8 +29,9 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
         trialQualityEnabled = isTrialEnabled()
         highestBitrateEnabled = isHighestBitrateEnabled()
         val videoDownloadEnabled = ModuleSettings.isVideoDownloadEnabled(prefs)
+        val sponsorSubmitEnabled = ModuleSettings.isSkipVideoAdEnabled(prefs)
 
-        if (!trialQualityEnabled && !highestBitrateEnabled && !videoDownloadEnabled) {
+        if (!trialQualityEnabled && !highestBitrateEnabled && !videoDownloadEnabled && !sponsorSubmitEnabled) {
             log("startHook: PlayView quality pipeline and video download disabled")
             return
         }
@@ -41,8 +42,8 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
         StorySceneDetector.register(env.hostContext)
         VideoStatsOverlayController.getOrCreate(env.hostContext)
 
-        // Hook TextView to append Download Link to description when enabled
-        if (videoDownloadEnabled) {
+        // Hook TextView to append Download / SponsorBlock submit links to description when enabled
+        if (videoDownloadEnabled || sponsorSubmitEnabled) {
             runCatching {
                 val setTextMethod = android.widget.TextView::class.java.getMethod("setText", CharSequence::class.java, android.widget.TextView.BufferType::class.java)
                 env.hookBefore(setTextMethod) { param ->
@@ -66,7 +67,7 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
 
                     val text = param.args[0] as? CharSequence ?: return@hookBefore
                     val textStr = text.toString()
-                    if (textStr.isNotBlank() && !textStr.contains("下载视频")) {
+                    if (textStr.isNotBlank() && DESCRIPTION_LINK_LABELS.none { textStr.contains(it) }) {
                         tv.isFocusable = true
                         tv.isClickable = true
                         tv.isEnabled = true
@@ -107,10 +108,32 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
                             }
                         }, 0, dlSpan.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 
+                        // SponsorBlock submit Span
+                        val submitSpan = android.text.SpannableString(SPONSOR_SUBMIT_LABEL)
+                        submitSpan.setSpan(object : android.text.style.ClickableSpan() {
+                            override fun onClick(widget: android.view.View) {
+                                val targetActivity = findActivity(widget.context) ?: activity
+                                io.github.bbzq.feats.hook.ad.SponsorBlockSubmitDialog.show(targetActivity, ::log)
+                            }
+                            override fun updateDrawState(ds: android.text.TextPaint) {
+                                super.updateDrawState(ds)
+                                ds.color = android.graphics.Color.parseColor("#FB7299")
+                                ds.isUnderlineText = false
+                            }
+                        }, 0, submitSpan.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+                        val links = buildList {
+                            if (videoDownloadEnabled) {
+                                add(statsSpan)
+                                add(dlSpan)
+                            }
+                            if (sponsorSubmitEnabled) add(submitSpan)
+                        }
                         spannable.append(" ")
-                        spannable.append(statsSpan)
-                        spannable.append(" | ")
-                        spannable.append(dlSpan)
+                        links.forEachIndexed { index, link ->
+                            if (index > 0) spannable.append(" | ")
+                            spannable.append(link)
+                        }
                         spannable.append(" ")
                         param.args[0] = spannable
                     }
@@ -387,6 +410,8 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
     }
 
     private companion object {
+        const val SPONSOR_SUBMIT_LABEL = "提交空降"
+        val DESCRIPTION_LINK_LABELS = listOf("下载视频", SPONSOR_SUBMIT_LABEL)
         private val ALLOWED_DESC_RES_NAMES = setOf(
             "desc",
             "tv_desc",
@@ -425,4 +450,3 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
             "toast",
         )
     }
-}
