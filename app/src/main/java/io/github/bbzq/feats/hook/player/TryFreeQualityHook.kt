@@ -113,7 +113,12 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
                         submitSpan.setSpan(object : android.text.style.ClickableSpan() {
                             override fun onClick(widget: android.view.View) {
                                 val targetActivity = findActivity(widget.context) ?: activity
-                                io.github.bbzq.feats.hook.ad.SponsorBlockSegmentListDialog.show(targetActivity, prefs, ::log)
+                                val moduleRes = env.moduleContext
+                                if (moduleRes == null) {
+                                    log("SponsorBlock panel unavailable: module context missing")
+                                    return
+                                }
+                                io.github.bbzq.feats.hook.ad.SponsorBlockSegmentListDialog.show(targetActivity, moduleRes, prefs, ::log)
                             }
                             override fun updateDrawState(ds: android.text.TextPaint) {
                                 super.updateDrawState(ds)

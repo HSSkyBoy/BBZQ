@@ -18,6 +18,8 @@ import io.github.bbzq.R
 import io.github.bbzq.SettingsActivity
 import io.github.bbzq.SkipVideoAdMode
 import io.github.bbzq.SponsorBlockCategory
+import io.github.bbzq.localizedLabel
+import io.github.bbzq.localizedSummary
 import io.github.bbzq.ui.CdnPriorityListDialog
 import io.github.bbzq.ui.CdnSpeedTestDialog
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.TITLE_KEYWORD_SUMMARY_MAX_ITEMS
@@ -965,15 +967,15 @@ private fun SettingsContentFactory.createSkipModeRow(category: SponsorBlockCateg
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
         addView(
-            createTextColumn(category.label, category.summary),
+            createTextColumn(category.localizedLabel(context), category.localizedSummary(context)),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         addView(createCategoryColorLegend(category))
         addView(button)
         registerSearchTarget(
             this,
-            category.label,
-            category.summary,
+            category.localizedLabel(context),
+            category.localizedSummary(context),
             "skip_cat:${category.key}",
         )
     }

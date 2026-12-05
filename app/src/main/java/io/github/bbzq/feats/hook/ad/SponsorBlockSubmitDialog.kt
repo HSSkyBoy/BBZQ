@@ -16,6 +16,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import io.github.bbzq.ModuleSettings
+import io.github.bbzq.R
+import io.github.bbzq.localizedLabel
 import io.github.bbzq.SponsorBlockCategory
 import io.github.bbzq.feats.BilibiliSponsorBlock
 import java.util.Locale
@@ -57,10 +59,11 @@ internal object SponsorBlockSubmitDialog {
     private val submittableCategories: List<SponsorBlockCategory>
         get() = ModuleSettings.skipVideoAdCategories.filter { submittableActions(it).isNotEmpty() }
 
-    fun show(activity: Activity, prefs: SharedPreferences, log: (String, Throwable?) -> Unit) {
+    /** [res] 為可解析模組資源的 Context（宿主內為 moduleContext），用於三語文字。 */
+    fun show(activity: Activity, res: Context, prefs: SharedPreferences, log: (String, Throwable?) -> Unit) {
         val snapshot = SkipVideoAdState.lastPlayback
         if (snapshot == null) {
-            Toast.makeText(activity, "请先播放视频，再提交空降片段", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, res.getString(R.string.sb_need_playback), Toast.LENGTH_SHORT).show()
             return
         }
         val identity = snapshot.identity
@@ -80,7 +83,7 @@ internal object SponsorBlockSubmitDialog {
         fun rebuild() {
             rows.removeAllViews()
             videoDrafts.forEachIndexed { index, draft ->
-                rows.addView(draftRow(activity, index, draft, onChanged = ::rebuild) {
+                rows.addView(draftRow(activity, res, index, draft, onChanged = ::rebuild) {
                     videoDrafts.remove(draft)
                     rebuild()
                 })
@@ -94,34 +97,34 @@ internal object SponsorBlockSubmitDialog {
             addView(TextView(activity).apply {
                 text = buildString {
                     append(identity.bvid).append(" · cid ").append(identity.cid)
-                    if (durationSec != null) append(" · 时长 ").append(formatTime(snapshot.durationMs))
+                    if (durationSec != null) append(" · ").append(res.getString(R.string.sb_submit_duration, formatTime(snapshot.durationMs)))
                 }
                 textSize = 13f
             })
             if (ModuleSettings.checkSponsorBlockUserId(userId) == ModuleSettings.SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM) {
-                addView(note(activity, "你的私人 ID 少于 ${ModuleSettings.SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH} 位，默认配置的服务器会拒绝提交。"))
+                addView(note(activity, res.getString(R.string.sb_submit_short_id, ModuleSettings.SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH)))
             }
             addView(rows)
             addView(Button(activity).apply {
-                text = "＋ 添加片段"
+                text = res.getString(R.string.sb_add_segment)
                 isAllCaps = false
                 setOnClickListener {
                     videoDrafts += newDraft(SkipVideoAdState.lastPlayback?.positionMs ?: 0L)
                     rebuild()
                 }
             })
-            addView(note(activity, "提交后片段会公开收录到空降助手数据库，请确认时间准确。时间格式：分:秒（如 1:23.5）或秒数。"))
+            addView(note(activity, res.getString(R.string.sb_submit_note)))
         }
 
         val dialog = AlertDialog.Builder(activity)
-            .setTitle("提交空降片段")
+            .setTitle(res.getString(R.string.sb_submit_title))
             .setView(ScrollView(activity).apply { addView(content) })
-            .setNegativeButton("关闭", null)
-            .setPositiveButton("提交", null)
+            .setNegativeButton(res.getString(R.string.sb_close), null)
+            .setPositiveButton(res.getString(R.string.sb_submit), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { button ->
-                val parsed = validate(videoDrafts, durationSec)
+                val parsed = validate(res, videoDrafts, durationSec)
                 parsed.error?.let {
                     Toast.makeText(activity, it, Toast.LENGTH_LONG).show()
                     return@setOnClickListener
@@ -129,13 +132,13 @@ internal object SponsorBlockSubmitDialog {
                 val segments = parsed.segments
                 val confirmations = buildList {
                     if (ModuleSettings.checkSponsorBlockUserId(userId) == ModuleSettings.SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM) {
-                        add("私人 ID 少于 ${ModuleSettings.SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH} 位，服务器很可能拒绝。")
+                        add(res.getString(R.string.sb_confirm_short_id, ModuleSettings.SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH))
                     }
-                    duplicateOf(segments, existing)?.let { add("与已有片段重叠：$it") }
+                    duplicateOf(res, segments, existing)?.let { add(it) }
                 }
                 val send = {
                     button.isEnabled = false
-                    submitAsync(activity, identity, durationSec ?: 0.0, userId, segments, log) { success ->
+                    submitAsync(activity, res, identity, durationSec ?: 0.0, userId, segments, log) { success ->
                         if (success) {
                             drafts.remove(identity.key)
                             dialog.dismiss()
@@ -148,10 +151,10 @@ internal object SponsorBlockSubmitDialog {
                     send()
                 } else {
                     AlertDialog.Builder(activity)
-                        .setTitle("确认提交？")
+                        .setTitle(res.getString(R.string.sb_confirm_title))
                         .setMessage(confirmations.joinToString("\n\n"))
-                        .setNegativeButton("取消", null)
-                        .setPositiveButton("仍要提交") { _, _ -> send() }
+                        .setNegativeButton(res.getString(R.string.dialog_cancel), null)
+                        .setPositiveButton(res.getString(R.string.sb_confirm_anyway)) { _, _ -> send() }
                         .show()
                 }
             }
@@ -167,6 +170,7 @@ internal object SponsorBlockSubmitDialog {
 
     private fun draftRow(
         activity: Activity,
+        res: Context,
         index: Int,
         draft: Draft,
         onChanged: () -> Unit,
@@ -178,16 +182,16 @@ internal object SponsorBlockSubmitDialog {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(activity).apply {
-                text = "片段 ${index + 1}"
+                text = res.getString(R.string.sb_segment_n, index + 1)
                 setTypeface(typeface, Typeface.BOLD)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(smallButton(activity, "删除") { onRemove() })
+            addView(smallButton(activity, res.getString(R.string.sb_delete)) { onRemove() })
         })
-        addView(smallButton(activity, "分类：${draft.category.label}") {
+        addView(smallButton(activity, res.getString(R.string.sb_category_fmt, draft.category.localizedLabel(res))) {
             val categories = submittableCategories
             AlertDialog.Builder(activity)
-                .setTitle("选择分类")
-                .setItems(categories.map { it.label }.toTypedArray()) { _, which ->
+                .setTitle(res.getString(R.string.sb_choose_category))
+                .setItems(categories.map { it.localizedLabel(res) }.toTypedArray()) { _, which ->
                     draft.category = categories[which]
                     if (draft.action !in submittableActions(draft.category)) {
                         draft.action = submittableActions(draft.category).first()
@@ -198,44 +202,44 @@ internal object SponsorBlockSubmitDialog {
         })
         val actions = submittableActions(draft.category)
         if (actions.size > 1) {
-            addView(smallButton(activity, "动作：${SponsorBlockSegmentListDialog.actionLabel(draft.action)}") {
+            addView(smallButton(activity, res.getString(R.string.sb_action_fmt, SponsorBlockSegmentListDialog.actionLabel(res, draft.action))) {
                 draft.action = actions[(actions.indexOf(draft.action) + 1) % actions.size]
                 onChanged()
             })
         }
         when (draft.action) {
-            BilibiliSponsorBlock.ACTION_FULL -> addView(note(activity, "整段标签：标记整个视频属于此分类，不需要时间。"))
-            BilibiliSponsorBlock.ACTION_POI -> addView(timeRow(activity, "时间点", draft.start) { draft.start = it })
+            BilibiliSponsorBlock.ACTION_FULL -> addView(note(activity, res.getString(R.string.sb_full_note)))
+            BilibiliSponsorBlock.ACTION_POI -> addView(timeRow(activity, res, res.getString(R.string.sb_time_point), draft.start) { draft.start = it })
             else -> {
-                addView(timeRow(activity, "开始", draft.start) { draft.start = it })
-                addView(timeRow(activity, "结束", draft.end) { draft.end = it })
+                addView(timeRow(activity, res, res.getString(R.string.sb_start), draft.start) { draft.start = it })
+                addView(timeRow(activity, res, res.getString(R.string.sb_end), draft.end) { draft.end = it })
             }
         }
     }
 
     private class Validation(val segments: List<BilibiliSponsorBlock.NewSegment>, val error: String?)
 
-    private fun validate(drafts: List<Draft>, durationSec: Double?): Validation {
-        if (drafts.isEmpty()) return Validation(emptyList(), "请至少添加一个片段")
+    private fun validate(res: Context, drafts: List<Draft>, durationSec: Double?): Validation {
+        if (drafts.isEmpty()) return Validation(emptyList(), res.getString(R.string.sb_err_no_segments))
         val segments = mutableListOf<BilibiliSponsorBlock.NewSegment>()
         drafts.forEachIndexed { index, draft ->
-            val label = "片段 ${index + 1}"
+            val label = res.getString(R.string.sb_segment_n, index + 1)
             val segment = when (draft.action) {
                 BilibiliSponsorBlock.ACTION_FULL -> BilibiliSponsorBlock.NewSegment(0.0, 0.0, draft.category.key, draft.action)
                 BilibiliSponsorBlock.ACTION_POI -> {
-                    val time = parseTime(draft.start) ?: return Validation(emptyList(), "$label：时间格式不正确")
-                    if (time < MIN_POI_START_SEC) return Validation(emptyList(), "$label：精彩时刻不能早于 ${MIN_POI_START_SEC.toInt()} 秒")
-                    if (durationSec != null && time > durationSec) return Validation(emptyList(), "$label：超出视频时长")
+                    val time = parseTime(draft.start) ?: return Validation(emptyList(), res.getString(R.string.sb_err_time_format, label))
+                    if (time < MIN_POI_START_SEC) return Validation(emptyList(), res.getString(R.string.sb_err_poi_early, label, MIN_POI_START_SEC.toInt()))
+                    if (durationSec != null && time > durationSec) return Validation(emptyList(), res.getString(R.string.sb_err_exceeds, label))
                     BilibiliSponsorBlock.NewSegment(time, time, draft.category.key, draft.action)
                 }
                 else -> {
-                    val start = parseTime(draft.start) ?: return Validation(emptyList(), "$label：开始时间格式不正确")
-                    val end = parseTime(draft.end) ?: return Validation(emptyList(), "$label：结束时间格式不正确")
-                    if (end <= start) return Validation(emptyList(), "$label：结束时间必须晚于开始时间")
-                    if (durationSec != null && end > durationSec) return Validation(emptyList(), "$label：结束时间超出视频时长")
+                    val start = parseTime(draft.start) ?: return Validation(emptyList(), res.getString(R.string.sb_err_start_format, label))
+                    val end = parseTime(draft.end) ?: return Validation(emptyList(), res.getString(R.string.sb_err_end_format, label))
+                    if (end <= start) return Validation(emptyList(), res.getString(R.string.sb_err_end_before_start, label))
+                    if (durationSec != null && end > durationSec) return Validation(emptyList(), res.getString(R.string.sb_err_exceeds, label))
                     val minimum = draft.category.minimumSkipDurationSec
                     if (draft.action == BilibiliSponsorBlock.ACTION_SKIP && end - start < minimum) {
-                        return Validation(emptyList(), "$label：${draft.category.label}至少需要 ${minimum.toInt()} 秒")
+                        return Validation(emptyList(), res.getString(R.string.sb_err_min_duration, label, draft.category.localizedLabel(res), minimum.toInt()))
                     }
                     BilibiliSponsorBlock.NewSegment(start, end, draft.category.key, draft.action)
                 }
@@ -243,7 +247,7 @@ internal object SponsorBlockSubmitDialog {
             segments += segment
         }
         if (durationSec != null && durationSec > 0 && coverage(segments) > durationSec * MAX_COVERAGE_RATIO) {
-            return Validation(emptyList(), "片段合计超过视频时长的 80%，服务器会拒绝")
+            return Validation(emptyList(), res.getString(R.string.sb_err_coverage))
         }
         return Validation(segments, null)
     }
@@ -272,6 +276,7 @@ internal object SponsorBlockSubmitDialog {
 
     /** 同分類、重疊達較短片段 80% 視為可能重複，回傳描述；沒有則為 null。 */
     private fun duplicateOf(
+        res: Context,
         segments: List<BilibiliSponsorBlock.NewSegment>,
         existing: List<BilibiliSponsorBlock.Segment>,
     ): String? {
@@ -287,14 +292,21 @@ internal object SponsorBlockSubmitDialog {
                     }
                 }
             } ?: continue
-            val label = ModuleSettings.skipVideoAdCategories.firstOrNull { it.key == match.category }?.label ?: match.category
-            return "$label ${formatTime((match.start * 1000).toLong())} – ${formatTime((match.end * 1000).toLong())}（票数 ${match.votes}）。重复提交可能被扣信誉，确认不是同一段吗？"
+            val label = ModuleSettings.skipVideoAdCategories.firstOrNull { it.key == match.category }?.localizedLabel(res) ?: match.category
+            return res.getString(
+                R.string.sb_confirm_duplicate,
+                label,
+                formatTime((match.start * 1000).toLong()),
+                formatTime((match.end * 1000).toLong()),
+                match.votes,
+            )
         }
         return null
     }
 
     private fun submitAsync(
         activity: Activity,
+        res: Context,
         identity: SkipVideoAdState.VideoIdentity,
         durationSec: Double,
         userId: String,
@@ -313,9 +325,13 @@ internal object SponsorBlockSubmitDialog {
             log("SponsorBlock submit ${identity.bvid} cid=${identity.cid} n=${segments.size} -> ${result.httpStatusCode} ${result.message}", null)
             mainHandler.post {
                 val message = if (result.success) {
-                    "提交成功，感谢贡献！"
+                    res.getString(R.string.sb_submit_success)
                 } else {
-                    "提交失败（${result.httpStatusCode ?: "网络错误"}）：${result.message}"
+                    res.getString(
+                        R.string.sb_submit_failed,
+                        result.httpStatusCode?.toString() ?: res.getString(R.string.sb_network_error),
+                        result.message,
+                    )
                 }
                 Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
                 onDone(result.success)
@@ -323,7 +339,7 @@ internal object SponsorBlockSubmitDialog {
         }, "bbzq-sb-submit").start()
     }
 
-    private fun timeRow(context: Context, label: String, initial: String, onChange: (String) -> Unit) =
+    private fun timeRow(context: Context, res: Context, label: String, initial: String, onChange: (String) -> Unit) =
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -339,7 +355,7 @@ internal object SponsorBlockSubmitDialog {
             }
             addView(TextView(context).apply { text = label }, LinearLayout.LayoutParams(dp(context, 52), LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(smallButton(context, "设为当前") {
+            addView(smallButton(context, res.getString(R.string.sb_set_current)) {
                 SkipVideoAdState.lastPlayback?.let { input.setText(formatTime(it.positionMs)) }
             })
         }

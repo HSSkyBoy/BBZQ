@@ -14,6 +14,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import io.github.bbzq.ModuleSettings
+import io.github.bbzq.R
+import io.github.bbzq.localizedLabel
 import io.github.bbzq.feats.BilibiliSponsorBlock
 import io.github.bbzq.feats.BilibiliSponsorBlock.VoteType
 
@@ -24,10 +26,11 @@ import io.github.bbzq.feats.BilibiliSponsorBlock.VoteType
 internal object SponsorBlockSegmentListDialog {
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
-    fun show(activity: Activity, prefs: SharedPreferences, log: (String, Throwable?) -> Unit) {
+    /** [res] 為可解析模組資源的 Context（宿主內為 moduleContext），用於三語文字。 */
+    fun show(activity: Activity, res: Context, prefs: SharedPreferences, log: (String, Throwable?) -> Unit) {
         val snapshot = SkipVideoAdState.lastPlayback
         if (snapshot == null) {
-            Toast.makeText(activity, "请先播放视频，再打开空降助手", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, res.getString(R.string.sb_need_playback), Toast.LENGTH_SHORT).show()
             return
         }
         val identity = snapshot.identity
@@ -38,22 +41,22 @@ internal object SponsorBlockSegmentListDialog {
             setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 20), dp(activity, 8))
         }
         val dialog = AlertDialog.Builder(activity)
-            .setTitle("空降助手 · ${identity.bvid}")
+            .setTitle(res.getString(R.string.sb_list_title, identity.bvid))
             .setView(ScrollView(activity).apply { addView(list) })
-            .setNegativeButton("关闭", null)
-            .setPositiveButton("提交片段") { _, _ -> SponsorBlockSubmitDialog.show(activity, prefs, log) }
+            .setNegativeButton(res.getString(R.string.sb_close), null)
+            .setPositiveButton(res.getString(R.string.sb_list_submit)) { _, _ -> SponsorBlockSubmitDialog.show(activity, res, prefs, log) }
             .create()
 
         fun render(segments: List<BilibiliSponsorBlock.Segment>?, error: String?) {
             list.removeAllViews()
             if (ModuleSettings.checkSponsorBlockUserId(userId) == ModuleSettings.SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM) {
-                list.addView(note(activity, "你的私人 ID 少于 ${ModuleSettings.SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH} 位：服务器会忽略投票、拒绝提交。"))
+                list.addView(note(activity, res.getString(R.string.sb_list_short_id, ModuleSettings.SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH)))
             }
             when {
-                segments == null && error == null -> list.addView(note(activity, "正在获取片段…"))
-                error != null -> list.addView(note(activity, "获取失败：$error"))
-                segments.isNullOrEmpty() -> list.addView(note(activity, "这个视频（当前分 P）还没有片段。"))
-                else -> segments.orEmpty().forEach { list.addView(segmentRow(activity, it, userId, log)) }
+                segments == null && error == null -> list.addView(note(activity, res.getString(R.string.sb_list_loading)))
+                error != null -> list.addView(note(activity, res.getString(R.string.sb_list_failed, error)))
+                segments.isNullOrEmpty() -> list.addView(note(activity, res.getString(R.string.sb_list_empty)))
+                else -> segments.orEmpty().forEach { list.addView(segmentRow(activity, res, it, userId, log)) }
             }
         }
 
@@ -66,7 +69,7 @@ internal object SponsorBlockSegmentListDialog {
                 result.fold(
                     onSuccess = { fetch ->
                         when (fetch.status) {
-                            BilibiliSponsorBlock.FetchStatus.FAILED -> render(null, "无法连接空降助手服务器")
+                            BilibiliSponsorBlock.FetchStatus.FAILED -> render(null, res.getString(R.string.sb_list_unreachable))
                             else -> render(
                                 fetch.segments
                                     .filter { it.cid.isBlank() || it.cid == identity.cid }
@@ -83,6 +86,7 @@ internal object SponsorBlockSegmentListDialog {
 
     private fun segmentRow(
         context: Activity,
+        res: Context,
         segment: BilibiliSponsorBlock.Segment,
         userId: String,
         log: (String, Throwable?) -> Unit,
@@ -92,30 +96,31 @@ internal object SponsorBlockSegmentListDialog {
         val category = ModuleSettings.skipVideoAdCategories.firstOrNull { it.key == segment.category }
         addView(TextView(context).apply {
             text = buildString {
-                append(category?.label ?: segment.category)
-                append(" · ").append(actionLabel(segment.actionType))
-                if (segment.locked == 1) append(" · 已锁定")
+                append(category?.localizedLabel(res) ?: segment.category)
+                append(" · ").append(actionLabel(res, segment.actionType))
+                if (segment.locked == 1) append(" · ").append(res.getString(R.string.sb_list_locked))
             }
             setTypeface(typeface, Typeface.BOLD)
             category?.let { setTextColor(it.previewColor) }
         })
         addView(TextView(context).apply {
-            text = "${timeRange(segment)} · 票数 ${segment.votes}"
+            text = res.getString(R.string.sb_list_votes, timeRange(res, segment), segment.votes)
             textSize = 13f
         })
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.START
-            addView(actionButton(context, "👍") { vote(context, segment, userId, VoteType.UPVOTE, null, log) })
-            addView(actionButton(context, "👎") { vote(context, segment, userId, VoteType.DOWNVOTE, null, log) })
-            addView(actionButton(context, "撤销") { vote(context, segment, userId, VoteType.UNDO, null, log) })
-            addView(actionButton(context, "改分类") { chooseCategory(context, segment, userId, log) })
+            addView(actionButton(context, "👍") { vote(context, res, segment, userId, VoteType.UPVOTE, null, log) })
+            addView(actionButton(context, "👎") { vote(context, res, segment, userId, VoteType.DOWNVOTE, null, log) })
+            addView(actionButton(context, res.getString(R.string.sb_vote_undo)) { vote(context, res, segment, userId, VoteType.UNDO, null, log) })
+            addView(actionButton(context, res.getString(R.string.sb_vote_change_category)) { chooseCategory(context, res, segment, userId, log) })
         })
     }
 
     /** 改分類只能改成「同樣允許該動作」的分類（服務端 voteService 的限制）。 */
     private fun chooseCategory(
         context: Activity,
+        res: Context,
         segment: BilibiliSponsorBlock.Segment,
         userId: String,
         log: (String, Throwable?) -> Unit,
@@ -124,20 +129,21 @@ internal object SponsorBlockSegmentListDialog {
             it.key != segment.category && segment.actionType in it.actions
         }
         if (candidates.isEmpty()) {
-            Toast.makeText(context, "没有可改成的分类", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, res.getString(R.string.sb_no_other_category), Toast.LENGTH_SHORT).show()
             return
         }
         AlertDialog.Builder(context)
-            .setTitle("改为哪个分类？")
-            .setItems(candidates.map { it.label }.toTypedArray()) { _, which ->
-                vote(context, segment, userId, null, candidates[which].key, log)
+            .setTitle(res.getString(R.string.sb_choose_new_category))
+            .setItems(candidates.map { it.localizedLabel(res) }.toTypedArray()) { _, which ->
+                vote(context, res, segment, userId, null, candidates[which].key, log)
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(res.getString(R.string.dialog_cancel), null)
             .show()
     }
 
     private fun vote(
         context: Activity,
+        res: Context,
         segment: BilibiliSponsorBlock.Segment,
         userId: String,
         type: VoteType?,
@@ -146,7 +152,7 @@ internal object SponsorBlockSegmentListDialog {
     ) {
         if (segment.uuid.isBlank()) return
         if (ModuleSettings.checkSponsorBlockUserId(userId) == ModuleSettings.SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM) {
-            Toast.makeText(context, "私人 ID 过短，服务器不会计入这次投票", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, res.getString(R.string.sb_vote_short_id), Toast.LENGTH_LONG).show()
             return
         }
         val appContext = context.applicationContext
@@ -155,26 +161,30 @@ internal object SponsorBlockSegmentListDialog {
                 .getOrElse { BilibiliSponsorBlock.SubmitResult(false, null, null, it.message ?: it.javaClass.simpleName) }
             log("SponsorBlock vote ${segment.uuid} type=$type category=$category -> ${result.httpStatusCode} ${result.message}", null)
             mainHandler.post {
-                val message = if (result.success) {
-                    if (category != null) "已提交改分类" else "投票成功"
-                } else {
-                    "失败（${result.httpStatusCode ?: "网络错误"}）：${result.message}"
+                val message = when {
+                    result.success -> res.getString(if (category != null) R.string.sb_vote_category_done else R.string.sb_vote_done)
+                    result.httpStatusCode == 405 -> res.getString(R.string.sb_vote_duplicate)
+                    else -> res.getString(
+                        R.string.sb_failed_with,
+                        result.httpStatusCode?.toString() ?: res.getString(R.string.sb_network_error),
+                        result.message,
+                    )
                 }
                 Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
             }
         }, "bbzq-sb-vote").start()
     }
 
-    internal fun actionLabel(actionType: String): String = when (actionType) {
-        BilibiliSponsorBlock.ACTION_SKIP -> "跳过"
-        BilibiliSponsorBlock.ACTION_MUTE -> "静音（BBZQ 按跳过处理）"
-        BilibiliSponsorBlock.ACTION_FULL -> "整段标签"
-        BilibiliSponsorBlock.ACTION_POI -> "精彩时刻"
+    internal fun actionLabel(res: Context, actionType: String): String = when (actionType) {
+        BilibiliSponsorBlock.ACTION_SKIP -> res.getString(R.string.sb_action_skip)
+        BilibiliSponsorBlock.ACTION_MUTE -> res.getString(R.string.sb_action_mute)
+        BilibiliSponsorBlock.ACTION_FULL -> res.getString(R.string.sb_action_full)
+        BilibiliSponsorBlock.ACTION_POI -> res.getString(R.string.sb_action_poi)
         else -> actionType
     }
 
-    private fun timeRange(segment: BilibiliSponsorBlock.Segment): String = when (segment.actionType) {
-        BilibiliSponsorBlock.ACTION_FULL -> "整个视频"
+    private fun timeRange(res: Context, segment: BilibiliSponsorBlock.Segment): String = when (segment.actionType) {
+        BilibiliSponsorBlock.ACTION_FULL -> res.getString(R.string.sb_whole_video)
         BilibiliSponsorBlock.ACTION_POI -> SponsorBlockSubmitDialog.formatTime((segment.start * 1000).toLong())
         else -> "${SponsorBlockSubmitDialog.formatTime((segment.start * 1000).toLong())} – " +
             SponsorBlockSubmitDialog.formatTime((segment.end * 1000).toLong())

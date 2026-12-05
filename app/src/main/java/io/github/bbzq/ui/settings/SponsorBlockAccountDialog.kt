@@ -113,7 +113,7 @@ private fun SettingsContentFactory.promptUsername(privateId: String) {
                 name.isEmpty() || name.length > 64 -> toast(R.string.sb_account_username_invalid)
                 // 服務端拒絕與私人 ID 相同的使用者名，避免私人 ID 外洩。
                 name == privateId -> toast(R.string.sb_account_username_is_private_id)
-                else -> runWrite { BilibiliSponsorBlock.setUsername(privateId, name) }
+                else -> runWrite(R.string.sb_account_username_updated) { BilibiliSponsorBlock.setUsername(privateId, name) }
             }
         }
         .show()
@@ -182,7 +182,7 @@ private fun SettingsContentFactory.confirmChange(currentId: String, newId: Strin
         .show()
 }
 
-private fun SettingsContentFactory.runWrite(block: () -> BilibiliSponsorBlock.SubmitResult) {
+private fun SettingsContentFactory.runWrite(successRes: Int, block: () -> BilibiliSponsorBlock.SubmitResult) {
     val mainHandler = Handler(Looper.getMainLooper())
     Thread({
         val result = runCatching(block)
@@ -190,7 +190,7 @@ private fun SettingsContentFactory.runWrite(block: () -> BilibiliSponsorBlock.Su
         mainHandler.post {
             toast(
                 if (result.success) {
-                    result.message
+                    context.getString(successRes)
                 } else {
                     context.getString(R.string.sb_account_write_failed, (result.httpStatusCode ?: "—").toString(), result.message)
                 },

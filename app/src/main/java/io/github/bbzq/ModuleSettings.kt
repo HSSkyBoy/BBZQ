@@ -1461,6 +1461,19 @@ data class StoryVideoAdTag(
     val label: String,
 )
 
+/** 分類名稱（多語）：讀模組資源 `sb_cat_<key>`；[context] 須能解析模組資源（模組自身或 moduleContext）。 */
+fun SponsorBlockCategory.localizedLabel(context: android.content.Context?): String =
+    context?.sponsorCategoryString("sb_cat_$key") ?: label
+
+/** 分類說明（多語）：讀模組資源 `sb_cat_<key>_summary`。 */
+fun SponsorBlockCategory.localizedSummary(context: android.content.Context?): String =
+    context?.sponsorCategoryString("sb_cat_${key}_summary") ?: summary
+
+private fun android.content.Context.sponsorCategoryString(name: String): String? = runCatching {
+    val id = resources.getIdentifier(name, "string", BuildConfig.APPLICATION_ID)
+    if (id == 0) null else resources.getString(id)
+}.getOrNull()
+
 data class SponsorBlockCategory(
     val key: String,
     val label: String,
