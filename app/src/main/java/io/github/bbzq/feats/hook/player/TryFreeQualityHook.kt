@@ -450,3 +450,4 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
             "toast",
         )
     }
+}
