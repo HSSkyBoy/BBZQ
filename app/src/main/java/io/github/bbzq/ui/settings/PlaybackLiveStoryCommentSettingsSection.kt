@@ -372,6 +372,12 @@ internal fun SettingsContentFactory.skipVideoAdOverviewRows(): List<View> {
             true,
         ),
         createClickableInfoRow(
+            context.getString(R.string.sb_account_title),
+            context.getString(R.string.sb_account_entry_summary),
+        ) {
+            showSponsorBlockAccountDialog()
+        },
+        createClickableInfoRow(
             context.getString(R.string.skip_video_ad_category_entry_title),
             context.getString(R.string.skip_video_ad_category_entry_summary),
         ) {

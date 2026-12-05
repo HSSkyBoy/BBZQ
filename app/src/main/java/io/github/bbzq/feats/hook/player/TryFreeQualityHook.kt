@@ -113,7 +113,7 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
                         submitSpan.setSpan(object : android.text.style.ClickableSpan() {
                             override fun onClick(widget: android.view.View) {
                                 val targetActivity = findActivity(widget.context) ?: activity
-                                io.github.bbzq.feats.hook.ad.SponsorBlockSubmitDialog.show(targetActivity, ::log)
+                                io.github.bbzq.feats.hook.ad.SponsorBlockSegmentListDialog.show(targetActivity, prefs, ::log)
                             }
                             override fun updateDrawState(ds: android.text.TextPaint) {
                                 super.updateDrawState(ds)
@@ -410,8 +410,8 @@ class TryFreeQualityHook(env: io.github.bbzq.feats.RoamingEnv) : BaseRoamingHook
     }
 
     private companion object {
-        const val SPONSOR_SUBMIT_LABEL = "提交空降"
-        val DESCRIPTION_LINK_LABELS = listOf("下载视频", SPONSOR_SUBMIT_LABEL)
+        const val SPONSOR_SUBMIT_LABEL = "空降助手"
+        val DESCRIPTION_LINK_LABELS = listOf("下载视频", SPONSOR_SUBMIT_LABEL, "提交空降")
         private val ALLOWED_DESC_RES_NAMES = setOf(
             "desc",
             "tv_desc",

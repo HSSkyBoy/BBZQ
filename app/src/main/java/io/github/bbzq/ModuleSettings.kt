@@ -19,6 +19,8 @@ object ModuleSettings {
     const val KEY_SKIP_VIDEO_AD_ENABLED = "skip_video_ad_enabled"
     const val KEY_SKIP_VIDEO_AD_AUTO_LIKE_ENABLED = "skip_video_ad_auto_like_enabled"
     const val KEY_SPONSOR_BLOCK_REPORT_VIEWS = "sponsor_block_report_views"
+    /** 空降助手私人 ID：只存在模組設定，刻意不納入設定匯出。 */
+    const val KEY_SPONSOR_BLOCK_PRIVATE_USER_ID = "sponsor_block_private_user_id"
     const val KEY_SKIP_VIDEO_AD_CATEGORIES = "skip_video_ad_categories"
     const val KEY_SKIP_VIDEO_AD_MODE_PREFIX = "skip_video_ad_mode_"
     const val KEY_SKIP_VIDEO_AD_SETTINGS_VISIBLE = "skip_video_ad_settings_visible"
@@ -249,17 +251,18 @@ object ModuleSettings {
     private val storyVideoAdTagKeys = storyVideoAdTags.mapTo(linkedSetOf()) { it.key }
 
     val skipVideoAdCategories = listOf(
-        SponsorBlockCategory("sponsor", "赞助 / 恰饭", "付费推广、推荐和直接广告。", 0xFF00D400.toInt(), 0xFF007800.toInt()),
-        SponsorBlockCategory("selfpromo", "无偿 / 自我推广", "UP 主引流、关注提醒、推广其他内容。", 0xFFFFFF00.toInt(), 0xFFBFBF35.toInt()),
-        SponsorBlockCategory("interaction", "三连 / 互动提醒", "点赞、投币、评论等互动号召。", 0xFFCC00FF.toInt(), 0xFF6C0087.toInt()),
-        SponsorBlockCategory("intro", "片头", "与正文关系不大的固定开场。", 0xFF00FFFF.toInt(), 0xFF008080.toInt()),
-        SponsorBlockCategory("outro", "片尾", "结束卡、鸣谢和结尾引导。", 0xFF0202ED.toInt(), 0xFF000070.toInt()),
-        SponsorBlockCategory("preview", "预览 / 回顾", "下集预告、前情提要和重复回顾。", 0xFF008FD6.toInt(), 0xFF005799.toInt()),
-        SponsorBlockCategory("music_offtopic", "离题音乐", "与内容无关的纯音乐或演奏片段。", 0xFFFF9900.toInt(), 0xFFA6634A.toInt()),
-        SponsorBlockCategory("poi_highlight", "精彩片段 / 高光", "值得直接空降或重点标记的内容。", 0xFFFF1684.toInt(), 0xFF9B044C.toInt()),
-        SponsorBlockCategory("filler", "填充内容", "与主线关系较弱的灌水片段。", 0xFF7300FF.toInt(), 0xFF2E0066.toInt()),
-        SponsorBlockCategory("jumpscare", "惊吓片段", "突然的巨响、跳吓画面等容易引起不适的片段。", 0xFFD32F2F.toInt(), 0xFF7F1D1D.toInt()),
-        SponsorBlockCategory("exclusive_access", "独家访问 / 抢先体验", "用于整段视频标签，例如仅限会员或抢先看的内容。", 0xFF008A5C.toInt(), 0xFF00543A.toInt()),
+        SponsorBlockCategory("sponsor", "赞助 / 恰饭", "付费推广、推荐和直接广告。", 0xFF00D400.toInt(), 0xFF007800.toInt(), actions = listOf("skip", "mute", "full"), minimumSkipDurationSec = 1.0),
+        SponsorBlockCategory("selfpromo", "无偿 / 自我推广", "UP 主引流、关注提醒、推广其他内容。", 0xFFFFFF00.toInt(), 0xFFBFBF35.toInt(), actions = listOf("skip", "mute", "full")),
+        SponsorBlockCategory("interaction", "三连 / 互动提醒", "点赞、投币、评论等互动号召。", 0xFFCC00FF.toInt(), 0xFF6C0087.toInt(), actions = listOf("skip", "mute")),
+        SponsorBlockCategory("intro", "片头", "与正文关系不大的固定开场。", 0xFF00FFFF.toInt(), 0xFF008080.toInt(), actions = listOf("skip", "mute")),
+        SponsorBlockCategory("outro", "片尾", "结束卡、鸣谢和结尾引导。", 0xFF0202ED.toInt(), 0xFF000070.toInt(), actions = listOf("skip", "mute")),
+        SponsorBlockCategory("preview", "预览 / 回顾", "下集预告、前情提要和重复回顾。", 0xFF008FD6.toInt(), 0xFF005799.toInt(), actions = listOf("skip", "mute")),
+        SponsorBlockCategory("music_offtopic", "离题音乐", "与内容无关的纯音乐或演奏片段。", 0xFFFF9900.toInt(), 0xFFA6634A.toInt(), actions = listOf("skip")),
+        SponsorBlockCategory("poi_highlight", "精彩片段 / 高光", "值得直接空降或重点标记的内容。", 0xFFFF1684.toInt(), 0xFF9B044C.toInt(), actions = listOf("poi")),
+        SponsorBlockCategory("filler", "填充内容", "与主线关系较弱的灌水片段。", 0xFF7300FF.toInt(), 0xFF2E0066.toInt(), actions = listOf("skip", "mute")),
+        SponsorBlockCategory("padding", "填充 / 前黑后黑", "视频开头或结尾的黑屏、静止画面等无内容部分。", 0xFF7F7F7F.toInt(), 0xFF4D4D4D.toInt(), actions = listOf("skip")),
+        SponsorBlockCategory("jumpscare", "惊吓片段", "突然的巨响、跳吓画面等容易引起不适的片段。服务端标记为静音，BBZQ 直接跳过。", 0xFFD32F2F.toInt(), 0xFF7F1D1D.toInt(), actions = listOf("mute")),
+        SponsorBlockCategory("exclusive_access", "独家访问 / 抢先体验", "用于整段视频标签，例如仅限会员或抢先看的内容。", 0xFF008A5C.toInt(), 0xFF00543A.toInt(), actions = listOf("full")),
     )
 
     @Volatile
@@ -696,17 +699,66 @@ object ModuleSettings {
     fun isSponsorBlockReportViewsEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_SPONSOR_BLOCK_REPORT_VIEWS, true)
 
+    /** 私人 ID 的檢查結果。 */
+    enum class SponsorBlockUserIdCheck {
+        /** 可用。 */
+        OK,
+        /** 低於 BBZQ 的最低長度（4），拒絕使用。 */
+        TOO_SHORT,
+        /** 含空白或控制字元，拒絕使用（雜湊後會與其他平台對不上）。 */
+        INVALID_CHARACTERS,
+        /** 低於服務端預設 minUserIDLength（30）：提交會被拒、投票會被靜默忽略，但查詢統計與改名仍可用。 */
+        BELOW_SERVER_MINIMUM,
+    }
+
+    const val SPONSOR_BLOCK_MIN_USER_ID_LENGTH = 4
+    const val SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH = 30
+    private const val SPONSOR_BLOCK_GENERATED_USER_ID_LENGTH = 64
+    private const val SPONSOR_BLOCK_USER_ID_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+    fun checkSponsorBlockUserId(id: String): SponsorBlockUserIdCheck = when {
+        id.any { it.isWhitespace() || it.isISOControl() } -> SponsorBlockUserIdCheck.INVALID_CHARACTERS
+        id.length < SPONSOR_BLOCK_MIN_USER_ID_LENGTH -> SponsorBlockUserIdCheck.TOO_SHORT
+        id.length < SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH -> SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM
+        else -> SponsorBlockUserIdCheck.OK
+    }
+
+    private fun isUsableSponsorBlockUserId(id: String?): Boolean =
+        id != null && checkSponsorBlockUserId(id).let {
+            it == SponsorBlockUserIdCheck.OK || it == SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM
+        }
+
+    /** 以官方擴充套件相同字元集（英數）產生 64 字元私人 ID。 */
+    fun generateSponsorBlockUserId(): String {
+        val random = java.security.SecureRandom()
+        return buildString(SPONSOR_BLOCK_GENERATED_USER_ID_LENGTH) {
+            repeat(SPONSOR_BLOCK_GENERATED_USER_ID_LENGTH) {
+                append(SPONSOR_BLOCK_USER_ID_CHARSET[random.nextInt(SPONSOR_BLOCK_USER_ID_CHARSET.length)])
+            }
+        }
+    }
+
+    /** 模組設定中已保存的私人 ID；未設定或不可用時為 null。 */
+    fun getSponsorBlockUserId(prefs: SharedPreferences): String? =
+        prefs.getString(KEY_SPONSOR_BLOCK_PRIVATE_USER_ID, null)?.takeIf(::isUsableSponsorBlockUserId)
+
+    /** 模組設定頁使用：沒有私人 ID 時產生並保存。 */
+    fun getOrCreateSponsorBlockUserId(prefs: SharedPreferences): String {
+        getSponsorBlockUserId(prefs)?.let { return it }
+        val generated = generateSponsorBlockUserId()
+        prefs.edit().putString(KEY_SPONSOR_BLOCK_PRIVATE_USER_ID, generated).apply()
+        return generated
+    }
+
     /**
-     * 空降助手提交用的私有 userID（伺服器端會再雜湊後才公開）。首次使用時隨機產生，
-     * 長度滿足 SponsorBlockServer 的 minUserIDLength = 30。保存在宿主自己的私有
-     * SharedPreferences：模組遠端設定在部分框架下唯讀，寫入只會留在記憶體；
-     * 也不納入設定匯出，避免分享設定時外洩。
+     * 宿主進程使用：優先讀模組設定中的私人 ID（設定頁可自訂、可與其他平台共用）。
+     * 模組設定在部分框架下對宿主唯讀，若尚未在設定頁建立，退回宿主私有儲存中自動產生的 ID。
      */
-    fun getOrCreateSponsorBlockUserId(hostContext: android.content.Context): String {
+    fun resolveSponsorBlockUserId(prefs: SharedPreferences, hostContext: android.content.Context): String {
+        getSponsorBlockUserId(prefs)?.let { return it }
         val store = hostContext.getSharedPreferences(SPONSOR_BLOCK_LOCAL_PREFS, android.content.Context.MODE_PRIVATE)
-        store.getString(SPONSOR_BLOCK_USER_ID, null)?.takeIf { it.length >= 30 }?.let { return it }
-        val generated = java.util.UUID.randomUUID().toString().replace("-", "") +
-            java.util.UUID.randomUUID().toString().replace("-", "")
+        store.getString(SPONSOR_BLOCK_USER_ID, null)?.takeIf(::isUsableSponsorBlockUserId)?.let { return it }
+        val generated = generateSponsorBlockUserId()
         store.edit().putString(SPONSOR_BLOCK_USER_ID, generated).apply()
         return generated
     }
@@ -1415,6 +1467,10 @@ data class SponsorBlockCategory(
     val summary: String,
     val color: Int,
     val previewColor: Int,
+    /** 服務端允許的動作（BSB `config/categoryDefinitions.ts`）；第一個為提交時的預設動作。 */
+    val actions: List<String> = listOf("skip"),
+    /** 服務端對 skip 動作要求的最短時長（秒）。 */
+    val minimumSkipDurationSec: Double = 0.0,
 )
 
 data class SkipVideoAdCache(

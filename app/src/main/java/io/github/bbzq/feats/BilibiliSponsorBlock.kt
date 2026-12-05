@@ -1,149 +1,34 @@
 package io.github.bbzq.feats
 
-import io.github.bbzq.BuildConfig
+import java.io.IOException
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/**
+ * 空降助手片段查詢與貢獻者 API。介面與欄位依 BilibiliSponsorBlock 服務端
+ * （SponsorBlockServer fork）原始碼實作；節點選擇見 [SponsorBlockServers]。
+ */
 class BilibiliSponsorBlock(
     private val bvid: String,
     private val cid: String,
     private val enabledCategories: Set<String>,
 ) {
+    /** 播放時使用：只保留可跳過的片段，並依啟用分類與 cid 過濾。 */
     fun getSegments(): FetchResult {
-        val trimmedBvid = bvid.trim()
-        if (trimmedBvid.isEmpty()) {
-            return FetchResult(FetchStatus.FAILED, emptyList())
-        }
-
-        val hash = trimmedBvid.sha256()
-        require(hash.length >= HASH_PREFIX_LENGTH) { "SHA-256 hash length must be at least $HASH_PREFIX_LENGTH" }
-        val hashPrefix = hash.take(HASH_PREFIX_LENGTH)
-
-        val result = getSegmentsWithFallback(hashPrefix, trimmedBvid)
-        return result.filterByCategories(enabledCategories).filterByCid(cid)
+        val result = fetchVideoSegments(bvid)
+        return result.copy(segments = result.segments.filter(::isSkippableSegment))
+            .markEmptyAfterFilter()
+            .filterByCategories(enabledCategories)
+            .filterByCid(cid)
     }
 
-    private fun getSegmentsWithFallback(hashPrefix: String, targetBvid: String): FetchResult {
-        var lastResult: FetchResult? = null
-        for (baseUrl in orderedBaseUrls()) {
-            val result = fetchSegments(buildRequest(baseUrl, hashPrefix), targetBvid)
-            lastResult = result
-            if (result.status != FetchStatus.FAILED) {
-                // 有回應（含 404）的伺服器即視為可用，下次優先嘗試，減少主站故障時的逐一重試。
-                preferredBaseUrl = baseUrl
-            }
-            if (result.status != FetchStatus.FAILED && result.status != FetchStatus.NOT_FOUND) {
-                return result
-            }
-        }
-        return lastResult ?: FetchResult(FetchStatus.FAILED, emptyList())
-    }
-
-    private fun buildRequest(baseUrl: String, hashPrefix: String): Request =
-        Request.Builder()
-            .url("$baseUrl$SKIP_SEGMENTS_PATH/$hashPrefix")
-            .header("accept", "application/json")
-            .header("origin", REQUEST_ORIGIN)
-            .header("user-agent", USER_AGENT)
-            .header("x-ext-version", BuildConfig.RELEASE_NAME)
-            .build()
-
-    private fun fetchSegments(request: Request, targetBvid: String): FetchResult {
-        return try {
-            httpClient.newCall(request).execute().use { response ->
-                val statusCode = response.code
-                when {
-                    statusCode == 404 -> FetchResult(FetchStatus.NOT_FOUND, emptyList(), statusCode)
-                    !response.isSuccessful -> FetchResult(FetchStatus.FAILED, emptyList(), statusCode)
-                    else -> {
-                        val body = response.body.string()
-                        if (body.isBlank()) {
-                            FetchResult(FetchStatus.EMPTY, emptyList(), statusCode)
-                        } else {
-                            parseSegments(body, targetBvid, statusCode)
-                        }
-                    }
-                }
-            }
-        } catch (_: Exception) {
-            FetchResult(FetchStatus.FAILED, emptyList())
-        }
-    }
-
-    private fun parseSegments(
-        json: String,
-        targetBvid: String,
-        statusCode: Int,
-    ): FetchResult {
-        return try {
-            val payload = JSONArray(json)
-            if (payload.length() == 0) {
-                return FetchResult(FetchStatus.EMPTY, emptyList(), statusCode)
-            }
-
-            for (index in 0 until payload.length()) {
-                val videoEntry = payload.optJSONObject(index) ?: continue
-                if (videoEntry.optString("videoID") != targetBvid) continue
-
-                val segments = videoEntry.optJSONArray("segments")
-                    ?.toSegmentList()
-                    .orEmpty()
-                    .filter(::isSkippableSegment)
-                    .sortedBy { it.segment[0] }
-
-                return if (segments.isEmpty()) {
-                    FetchResult(FetchStatus.EMPTY, emptyList(), statusCode)
-                } else {
-                    FetchResult(FetchStatus.SUCCESS, segments, statusCode)
-                }
-            }
-
-            // 伺服器有該 Hash Prefix 的資料，但列表中未包含此目標 BVID
-            FetchResult(FetchStatus.VIDEO_NOT_IN_DB, emptyList(), statusCode)
-        } catch (_: JSONException) {
-            FetchResult(FetchStatus.FAILED, emptyList(), statusCode)
-        }
-    }
-
-    private fun JSONArray.toSegmentList(): List<Segment> {
-        val items = ArrayList<Segment>(length())
-        for (index in 0 until length()) {
-            val segment = optJSONObject(index)?.toSegment() ?: continue
-            items += segment
-        }
-        return items
-    }
-
-    private fun JSONObject.toSegment(): Segment? {
-        val segmentArray = optJSONArray("segment") ?: return null
-        if (segmentArray.length() < 2) return null
-
-        val start = segmentArray.optDouble(0, Double.NaN)
-        val end = segmentArray.optDouble(1, Double.NaN)
-        if (!start.isFinite() || !end.isFinite() || end <= start) return null
-
-        return Segment(
-            segment = floatArrayOf(start.toFloat(), end.toFloat()),
-            cid = optString("cid"),
-            uuid = optString("UUID"),
-            category = optString("category"),
-            actionType = optString("actionType"),
-            videoDuration = optInt("videoDuration"),
-            locked = optInt("locked"),
-            votes = optInt("votes"),
-        )
-    }
-
-    private fun isSkippableSegment(segment: Segment): Boolean =
-        segment.actionType.equals(ACTION_SKIP, ignoreCase = true)
+    private fun FetchResult.markEmptyAfterFilter(): FetchResult =
+        if (status == FetchStatus.SUCCESS && segments.isEmpty()) copy(status = FetchStatus.EMPTY) else this
 
     private fun FetchResult.filterByCategories(categories: Set<String>): FetchResult {
         if (segments.isEmpty()) return this
@@ -170,11 +55,6 @@ class BilibiliSponsorBlock(
             segments = filtered,
         )
     }
-
-    private fun String.sha256(): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(toByteArray())
-            .joinToString("") { "%02x".format(it) }
 
     data class Segment(
         val segment: FloatArray,
@@ -232,118 +112,257 @@ class BilibiliSponsorBlock(
         FAILED,             // 網路連線失敗或非預期 HTTP 錯誤碼
     }
 
-    /** 提交結果；[message] 為伺服器回傳的錯誤說明或網路錯誤。 */
+    /** 提交 / 寫入結果；[message] 為伺服器回傳的錯誤說明或網路錯誤。 */
     data class SubmitResult(val success: Boolean, val httpStatusCode: Int?, val uuid: String?, val message: String)
 
+    /** 待提交的片段。`full` 動作送 [0,0]，`poi` 動作 start == end。 */
+    data class NewSegment(val start: Double, val end: Double, val category: String, val actionType: String)
+
+    /** `GET /api/userInfo` 的結果。 */
+    data class UserInfo(
+        val userName: String,
+        val segmentCount: Int,
+        val viewCount: Long,
+        val minutesSaved: Double,
+        val vip: Boolean,
+        val warnings: Int,
+        val warningReason: String,
+        val banned: Boolean,
+    )
+
+    enum class VoteType(val code: Int) { UPVOTE(1), DOWNVOTE(0), UNDO(20) }
+
     companion object {
-        private const val ACTION_SKIP = "skip"
-        private const val SKIP_SEGMENTS_PATH = "/api/skipSegments"
-        private const val VIEWED_PATH = "/api/viewedVideoSponsorTime"
+        const val ACTION_SKIP = "skip"
+        const val ACTION_MUTE = "mute"
+        const val ACTION_FULL = "full"
+        const val ACTION_POI = "poi"
+        private const val CATEGORY_JUMPSCARE = "jumpscare"
+        private const val HASH_PREFIX_LENGTH = 4
+        private const val PUBLIC_ID_HASH_TIMES = 5000
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-
-        /** 上次有回應的伺服器，查詢與回報時優先使用。 */
-        @Volatile
-        private var preferredBaseUrl: String? = null
-
-        private fun orderedBaseUrls(): List<String> {
-            val preferred = preferredBaseUrl ?: return BASE_URLS
-            return listOf(preferred) + (BASE_URLS - preferred)
-        }
+        private val EMPTY_BODY = ByteArray(0).toRequestBody(null)
 
         /**
-         * 回報片段被跳過一次（SponsorBlockServer `POST /api/viewedVideoSponsorTime?UUID=`），
-         * 計入提交者的貢獻統計。只送往取得片段的伺服器，失敗不重試。
+         * BBZQ 只做跳過：一般片段只處理 skip；驚嚇片段在服務端只允許 mute，
+         * 不做靜音，改為直接跳過（使用者可在分類設定中關閉）。
          */
+        fun isSkippableSegment(segment: Segment): Boolean =
+            segment.actionType.equals(ACTION_SKIP, ignoreCase = true) ||
+                (segment.category == CATEGORY_JUMPSCARE && segment.actionType.equals(ACTION_MUTE, ignoreCase = true))
+
+        /**
+         * 取得影片的全部片段（所有分類、所有動作類型），按 hash 前綴查詢以保護隱私。
+         * 404 表示該節點沒有此前綴的資料，會再問下一個節點（不同主站資料可能不同）。
+         */
+        fun fetchVideoSegments(bvid: String): FetchResult {
+            val targetBvid = bvid.trim()
+            if (targetBvid.isEmpty()) return FetchResult(FetchStatus.FAILED, emptyList())
+            val hashPrefix = targetBvid.sha256().take(HASH_PREFIX_LENGTH)
+            var lastResult: FetchResult? = null
+            for (address in SponsorBlockServers.readOrder()) {
+                val result = try {
+                    val request = SponsorBlockServers.requestBuilder("$address/api/skipSegments/$hashPrefix").get().build()
+                    SponsorBlockServers.httpClient.newCall(request).execute().use { response ->
+                        when {
+                            response.code == 404 -> FetchResult(FetchStatus.NOT_FOUND, emptyList(), 404)
+                            !response.isSuccessful -> FetchResult(FetchStatus.FAILED, emptyList(), response.code)
+                            else -> {
+                                val body = response.body.string()
+                                if (body.isBlank()) FetchResult(FetchStatus.EMPTY, emptyList(), response.code)
+                                else parseSegments(body, targetBvid, response.code)
+                            }
+                        }
+                    }
+                } catch (_: IOException) {
+                    FetchResult(FetchStatus.FAILED, emptyList())
+                }
+                if (result.status == FetchStatus.FAILED) SponsorBlockServers.markFailure(address)
+                else SponsorBlockServers.markSuccess(address)
+                lastResult = result
+                if (result.status != FetchStatus.FAILED && result.status != FetchStatus.NOT_FOUND) return result
+            }
+            return lastResult ?: FetchResult(FetchStatus.FAILED, emptyList())
+        }
+
+        private fun parseSegments(json: String, targetBvid: String, statusCode: Int): FetchResult = try {
+            val payload = JSONArray(json)
+            var found: FetchResult? = null
+            for (index in 0 until payload.length()) {
+                val videoEntry = payload.optJSONObject(index) ?: continue
+                if (videoEntry.optString("videoID") != targetBvid) continue
+                val segments = videoEntry.optJSONArray("segments")?.toSegmentList().orEmpty().sortedBy { it.start }
+                found = FetchResult(if (segments.isEmpty()) FetchStatus.EMPTY else FetchStatus.SUCCESS, segments, statusCode)
+                break
+            }
+            // 伺服器有該 Hash Prefix 的資料，但列表中未包含此目標 BVID
+            found ?: FetchResult(FetchStatus.VIDEO_NOT_IN_DB, emptyList(), statusCode)
+        } catch (_: JSONException) {
+            FetchResult(FetchStatus.FAILED, emptyList(), statusCode)
+        }
+
+        private fun JSONArray.toSegmentList(): List<Segment> = buildList {
+            for (index in 0 until length()) optJSONObject(index)?.toSegment()?.let(::add)
+        }
+
+        private fun JSONObject.toSegment(): Segment? {
+            val segmentArray = optJSONArray("segment") ?: return null
+            if (segmentArray.length() < 2) return null
+            val start = segmentArray.optDouble(0, Double.NaN)
+            val end = segmentArray.optDouble(1, Double.NaN)
+            if (!start.isFinite() || !end.isFinite() || end < start) return null
+            return Segment(
+                segment = floatArrayOf(start.toFloat(), end.toFloat()),
+                cid = optString("cid"),
+                uuid = optString("UUID"),
+                category = optString("category"),
+                actionType = optString("actionType", ACTION_SKIP),
+                videoDuration = optInt("videoDuration"),
+                locked = optInt("locked"),
+                votes = optInt("votes"),
+            )
+        }
+
+        /** 回報片段被跳過一次（`POST /api/viewedVideoSponsorTime?UUID=`），計入提交者貢獻；鏡像不接受，只送主站。 */
         fun reportViewed(uuid: String) {
             if (uuid.isBlank()) return
-            val baseUrl = preferredBaseUrl ?: return
-            val url = "$baseUrl$VIEWED_PATH".toHttpUrlOrNull()?.newBuilder()
-                ?.addQueryParameter("UUID", uuid)
-                ?.build() ?: return
-            val request = Request.Builder()
-                .url(url)
-                .post(ByteArray(0).toRequestBody(null))
-                .header("origin", REQUEST_ORIGIN)
-                .header("user-agent", USER_AGENT)
-                .build()
-            runCatching { httpClient.newCall(request).execute().close() }
+            SponsorBlockServers.write { address ->
+                val url = "$address/api/viewedVideoSponsorTime".toHttpUrl().newBuilder()
+                    .addQueryParameter("UUID", uuid)
+                    .build()
+                SponsorBlockServers.requestBuilder(url.toString()).post(EMPTY_BODY).build()
+            }
         }
 
-        /**
-         * 提交片段（SponsorBlockServer `POST /api/skipSegments`）。BSB 服務端在上游格式外
-         * 以 `cid` 區分分 P。依序嘗試各伺服器，第一個給出 HTTP 回應者即為結果，
-         * 不重複提交到多個伺服器。
-         */
+        /** 提交片段（`POST /api/skipSegments`），欄位與官方擴充套件一致，含 BSB 的 `cid`。 */
         fun submit(
             bvid: String,
             cid: String,
             userId: String,
             videoDurationSec: Double,
-            startSec: Double,
-            endSec: Double,
-            category: String,
+            segments: List<NewSegment>,
         ): SubmitResult {
             val body = JSONObject()
                 .put("videoID", bvid)
                 .put("cid", cid)
                 .put("userID", userId)
-                .put("userAgent", "BBZQ/${BuildConfig.RELEASE_NAME}")
+                .put("userAgent", "BBZQ/${io.github.bbzq.BuildConfig.RELEASE_NAME}")
                 .put("videoDuration", videoDurationSec)
-                .put(
-                    "segments",
-                    JSONArray().put(
-                        JSONObject()
-                            .put("segment", JSONArray().put(startSec).put(endSec))
-                            .put("category", category)
-                            .put("actionType", ACTION_SKIP),
-                    ),
-                )
+                .put("segments", JSONArray().apply {
+                    segments.forEach { segment ->
+                        put(
+                            JSONObject()
+                                .put("segment", JSONArray().put(segment.start).put(segment.end))
+                                .put("category", segment.category)
+                                .put("actionType", segment.actionType),
+                        )
+                    }
+                })
                 .toString()
                 .toRequestBody(JSON_MEDIA_TYPE)
-            var lastError = "无法连接任何空降助手服务器"
-            for (baseUrl in orderedBaseUrls()) {
-                val request = Request.Builder()
-                    .url("$baseUrl$SKIP_SEGMENTS_PATH")
-                    .post(body)
-                    .header("accept", "application/json")
-                    .header("origin", REQUEST_ORIGIN)
-                    .header("user-agent", USER_AGENT)
-                    .header("x-ext-version", BuildConfig.RELEASE_NAME)
-                    .build()
-                try {
-                    httpClient.newCall(request).execute().use { response ->
-                        val text = response.body.string()
-                        if (!response.isSuccessful) {
-                            return SubmitResult(false, response.code, null, text.trim().take(300).ifBlank { "HTTP ${response.code}" })
-                        }
-                        val uuid = runCatching { JSONArray(text).optJSONObject(0)?.optString("UUID") }.getOrNull()
-                        preferredBaseUrl = baseUrl
-                        return SubmitResult(true, response.code, uuid?.takeIf { it.isNotBlank() }, "提交成功")
+            return SponsorBlockServers.write { address ->
+                SponsorBlockServers.requestBuilder("$address/api/skipSegments").post(body).build()
+            }.fold(
+                onSuccess = { response ->
+                    if (response.isSuccessful) {
+                        val uuid = runCatching { JSONArray(response.body).optJSONObject(0)?.optString("UUID") }.getOrNull()
+                        SubmitResult(true, response.code, uuid?.takeIf { it.isNotBlank() }, "提交成功")
+                    } else {
+                        SubmitResult(false, response.code, null, response.body.trim().take(300).ifBlank { "HTTP ${response.code}" })
                     }
-                } catch (error: Exception) {
-                    lastError = error.message ?: error.javaClass.simpleName
-                }
-            }
-            return SubmitResult(false, null, null, lastError)
+                },
+                onFailure = { SubmitResult(false, null, null, it.message ?: it.javaClass.simpleName) },
+            )
         }
-        private const val HASH_PREFIX_LENGTH = 4
-        private const val REQUEST_ORIGIN = "BBZQ"
-        private val USER_AGENT = "Mozilla/5.0 (Linux; Android; Xposed; NkBe) BBZQ/${BuildConfig.RELEASE_NAME}"
 
-        // 原空降助手（bsbsb.top / bsbsb.xyz）已停更，改用社群接手的新服務。
-        private val BASE_URLS = listOf(
-            "https://bsb.prts.cc",
-            "https://bsb.mugendaimewtype.com",
-            "https://bbzq.nkbe.top:9876",
-            "http://103.236.70.57:9876",
+        /**
+         * 對片段投票或改分類（`POST /api/voteOnSponsorTime`）。服務端對短於 minUserIDLength 的私人 ID
+         * 會回 200 但不計票，呼叫端需事先提示。
+         */
+        fun vote(uuid: String, userId: String, type: VoteType? = null, category: String? = null): SubmitResult {
+            require((type == null) != (category == null)) { "vote needs either type or category" }
+            return SponsorBlockServers.write { address ->
+                val url = "$address/api/voteOnSponsorTime".toHttpUrl().newBuilder()
+                    .addQueryParameter("UUID", uuid)
+                    .addQueryParameter("userID", userId)
+                    .apply {
+                        if (type != null) addQueryParameter("type", type.code.toString())
+                        if (category != null) addQueryParameter("category", category)
+                    }
+                    .build()
+                SponsorBlockServers.requestBuilder(url.toString()).post(EMPTY_BODY).build()
+            }.toSubmitResult(successMessage = "投票成功", duplicateMessage = "已经投过票了")
+        }
+
+        /** 設定使用者名（`POST /api/setUsername`）。服務端限制 64 字元、每分鐘一次、不得等於私人 ID。 */
+        fun setUsername(userId: String, username: String): SubmitResult =
+            SponsorBlockServers.write { address ->
+                val url = "$address/api/setUsername".toHttpUrl().newBuilder()
+                    .addQueryParameter("userID", userId)
+                    .addQueryParameter("username", username)
+                    .build()
+                SponsorBlockServers.requestBuilder(url.toString()).post(EMPTY_BODY).build()
+            }.toSubmitResult(successMessage = "用户名已更新")
+
+        /** 以公開 ID 查詢貢獻者資訊（`GET /api/userInfo`），與官方擴充套件相同，不送出私人 ID。 */
+        fun getUserInfo(publicUserId: String): Result<UserInfo> {
+            val values = JSONArray(
+                listOf("userName", "segmentCount", "viewCount", "minutesSaved", "vip", "warnings", "warningReason", "banned"),
+            ).toString()
+            return SponsorBlockServers.read { address ->
+                val url = "$address/api/userInfo".toHttpUrl().newBuilder()
+                    .addQueryParameter("publicUserID", publicUserId)
+                    .addQueryParameter("values", values)
+                    .build()
+                SponsorBlockServers.requestBuilder(url.toString()).get().build()
+            }.mapCatching { response ->
+                if (!response.isSuccessful) throw IOException(response.body.trim().ifBlank { "HTTP ${response.code}" })
+                val json = JSONObject(response.body)
+                UserInfo(
+                    userName = json.optString("userName"),
+                    segmentCount = json.optInt("segmentCount"),
+                    viewCount = json.optLong("viewCount"),
+                    minutesSaved = json.optDouble("minutesSaved", 0.0),
+                    vip = json.optBoolean("vip"),
+                    warnings = json.optInt("warnings"),
+                    warningReason = json.optString("warningReason"),
+                    banned = json.optBoolean("banned"),
+                )
+            }
+        }
+
+        /** 公開 ID = 私人 ID 連續 5000 次 SHA-256（hex），與服務端 getHash 及官方擴充套件一致。 */
+        fun publicUserId(privateUserId: String): String {
+            var value = privateUserId
+            repeat(PUBLIC_ID_HASH_TIMES) { value = value.sha256() }
+            return value
+        }
+
+        private fun Result<SponsorBlockServers.WriteResponse>.toSubmitResult(
+            successMessage: String,
+            duplicateMessage: String? = null,
+        ): SubmitResult = fold(
+            onSuccess = { response ->
+                when {
+                    response.isSuccessful -> SubmitResult(true, response.code, null, successMessage)
+                    response.code == 405 && duplicateMessage != null -> SubmitResult(false, 405, null, duplicateMessage)
+                    else -> SubmitResult(false, response.code, null, response.body.trim().take(300).ifBlank { "HTTP ${response.code}" })
+                }
+            },
+            onFailure = { SubmitResult(false, null, null, it.message ?: it.javaClass.simpleName) },
         )
 
-        private val httpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .retryOnConnectionFailure(false)
-                .build()
+        private val HEX_DIGITS = "0123456789abcdef".toCharArray()
+
+        private fun String.sha256(): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(toByteArray())
+            val out = CharArray(digest.size * 2)
+            digest.forEachIndexed { index, byte ->
+                val value = byte.toInt() and 0xFF
+                out[index * 2] = HEX_DIGITS[value ushr 4]
+                out[index * 2 + 1] = HEX_DIGITS[value and 0x0F]
+            }
+            return String(out)
         }
     }
 }
