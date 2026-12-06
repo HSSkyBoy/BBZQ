@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.content.res.AssetManager
+import android.content.res.Configuration
 import android.content.res.Resources
+import io.github.bbzq.ModuleSettings
 import io.github.bbzq.RuntimeEnvironmentInfo
 import io.github.bbzq.feats.hook.ad.BlockActivityMetaStickerHook
 import io.github.bbzq.feats.hook.ad.ChronosPromotionHook
@@ -82,6 +84,7 @@ import io.github.bbzq.feats.hook.system.TeenagersModeHook
 import io.github.bbzq.feats.symbol.BiliHookSymbols
 import io.github.bbzq.feats.symbol.BiliSymbolResolver
 import io.github.bbzq.prefs.ModuleSettingsBridge
+import io.github.bbzq.ui.LocaleHelper
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import java.util.concurrent.ConcurrentHashMap
@@ -330,7 +333,7 @@ class RoamingEnv(
     val prefs: SharedPreferences
         get() = ModuleSettingsBridge.instance
 
-    val moduleContext: Context? by lazy {
+    private val rawModuleContext: Context? by lazy {
         runCatching {
             hostContext.createPackageContext(MODULE_PACKAGE, Context.CONTEXT_IGNORE_SECURITY)
         }
@@ -346,6 +349,24 @@ class RoamingEnv(
                 ModuleResourceContext(hostContext, resources)
             }
     }
+
+    @Volatile
+    private var cachedLocalizedModuleContext: Pair<String, Context>? = null
+
+    val moduleContext: Context?
+        get() {
+            val base = rawModuleContext ?: return null
+            val lang = runCatching { ModuleSettings.getAppLanguage(prefs) }.getOrDefault(ModuleSettings.LANGUAGE_AUTO)
+            val cacheKey = "$lang|${base.resources.configuration.locales.toLanguageTags()}"
+            cachedLocalizedModuleContext?.let { (key, ctx) ->
+                if (key == cacheKey) return ctx
+            }
+            val wrapped = runCatching {
+                LocaleHelper.wrapContext(base, lang, updateProcessDefault = false)
+            }.getOrDefault(base)
+            cachedLocalizedModuleContext = cacheKey to wrapped
+            return wrapped
+        }
 
     internal fun markHookInstalled(stage: HookStage, executable: Executable, callback: Any): Boolean =
         installedHooks.add(InstalledHookKey(stage, executable, System.identityHashCode(callback)))
@@ -372,6 +393,16 @@ private class ModuleResourceContext(
     override fun getResources(): Resources = moduleResources
 
     override fun getAssets(): AssetManager = moduleResources.assets
+
+    override fun createConfigurationContext(overrideConfiguration: Configuration): Context {
+        @Suppress("DEPRECATION")
+        val localizedResources = Resources(
+            moduleResources.assets,
+            moduleResources.displayMetrics,
+            overrideConfiguration,
+        )
+        return ModuleResourceContext(baseContext, localizedResources)
+    }
 }
 
 abstract class BaseRoamingHook(
