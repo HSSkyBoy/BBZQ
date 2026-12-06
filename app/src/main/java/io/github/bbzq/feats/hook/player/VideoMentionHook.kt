@@ -186,7 +186,7 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 !Modifier.isStatic(it.modifiers) && (it.name == "bindToView" || it.name == "createViewEntry")
             }.forEach { method ->
                 env.hookAfter(method) { param ->
-                    runCatching {
+                    val _ = runCatching {
                         if (!ModuleSettings.isPurifyVideoMentionEnabled(prefs)) return@runCatching
                         val entry = if (method.name == "createViewEntry") param.result else param.args.firstOrNull()
                         hideViewEntry(entry)
@@ -215,7 +215,7 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
         seedMethods.forEach { method ->
             env.hookAfter(method) { param ->
-                runCatching {
+                val _ = runCatching {
                     if (!ModuleSettings.isPurifyVideoMentionEnabled(prefs)) return@runCatching
                     val entry = if (method.name == "createViewEntry") param.result else param.args.firstOrNull()
                     hideViewEntry(entry)
@@ -286,7 +286,7 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     private fun hideViewEntry(entry: Any?) {
         if (entry == null) return
-        runCatching {
+        val _ = runCatching {
             if (entry is View) {
                 hideView(entry)
                 return

@@ -72,7 +72,7 @@ internal class KotlinMossBridge(
                             forwarded[0] = try {
                                 transform(original)
                             } catch (failure: Throwable) {
-                                runCatching { onFailure(failure) }
+                                val _ = runCatching { onFailure(failure) }
                                 original
                             }
                         }

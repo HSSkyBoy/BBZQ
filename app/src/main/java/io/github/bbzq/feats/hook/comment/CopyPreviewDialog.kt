@@ -54,7 +54,7 @@ internal object CopyPreviewDialog {
     fun dismiss() {
         val dialog = current ?: return
         current = null
-        runCatching { dialog.dismiss() }
+        val _ = runCatching { dialog.dismiss() }
     }
 
     /**

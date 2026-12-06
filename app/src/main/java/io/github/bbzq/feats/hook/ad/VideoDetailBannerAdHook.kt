@@ -163,7 +163,7 @@ class VideoDetailBannerAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
         if (countDownMethod != null) {
             env.hookAfter(countDownMethod) { param ->
-                runCatching {
+                val _ = runCatching {
                     if (!ModuleSettings.isBlockVideoDetailBannerAdEnabled(prefs)) return@runCatching
                     logBlocked("VDPausedPage.getCountDownView")
                     val v = param.result as? View
@@ -327,7 +327,7 @@ class VideoDetailBannerAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 }
             } else if (method.name == "getCountDownView") {
                 env.hookAfter(method) { param ->
-                    runCatching {
+                    val _ = runCatching {
                         if (!ModuleSettings.isBlockVideoDetailBannerAdEnabled(prefs)) return@runCatching
                         logBlocked("pausedPage.getCountDownView")
                         val v = param.result as? View

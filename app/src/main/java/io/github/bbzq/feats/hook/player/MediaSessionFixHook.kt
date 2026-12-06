@@ -114,7 +114,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
             currentCoverMediaKey = targetMediaKey ?: activeKey
 
             mainHandler.post {
-                runCatching {
+                val _ = runCatching {
                     val currentKey = currentActiveMediaKey
                     if (targetMediaKey != null && currentKey != null && targetMediaKey != currentKey) {
                         return@runCatching
@@ -124,7 +124,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
                     val compatSession = activeCompatSessionRef?.get()
                     val compatMeta = lastCompatMetadataObj
                     if (compatSession != null && compatMeta != null && compatBuilderClass != null) {
-                        runCatching {
+                        val _ = runCatching {
                             val constructor = compatBuilderClass.getConstructor(compatMeta.javaClass)
                             val builder = constructor.newInstance(compatMeta)
                             val putBitmap = compatBuilderClass.getMethod("putBitmap", String::class.java, Bitmap::class.java)
@@ -146,7 +146,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
                     val fwkSession = activeFwkSessionRef?.get()
                     val fwkMeta = lastFwkMetadataObj
                     if (fwkSession != null && fwkMeta != null) {
-                        runCatching {
+                        val _ = runCatching {
                             val builder = android.media.MediaMetadata.Builder(fwkMeta)
                             builder.putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, safeCopy)
                             val newFwkMeta = builder.build()
@@ -167,8 +167,8 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
             if (uriString.isNullOrBlank()) return
 
             coverFetchExecutor.execute {
-                runCatching {
-                    runCatching {
+                val _ = runCatching {
+                    val _ = runCatching {
                         val cacheClass = classLoader.findClassOrNull("tv.danmaku.bili.ui.player.notification.MusicCoverImageCache")
                         val getInstanceMethod = cacheClass?.getMethod("getInstance")
                         val cacheInstance = getInstanceMethod?.invoke(null)
@@ -299,7 +299,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
             } else {
                 val cached = if (mediaKey != null && mediaKey == currentCoverMediaKey) lastValidCoverBitmap else null
                 if (cached != null && !cached.isRecycled && builderClass != null) {
-                    runCatching {
+                    val _ = runCatching {
                         val constructor = builderClass.getConstructor(metadata.javaClass)
                         val builder = constructor.newInstance(metadata)
                         val putBitmap = builderClass.getMethod("putBitmap", String::class.java, Bitmap::class.java)
@@ -322,7 +322,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
         count++
 
-        runCatching {
+        val _ = runCatching {
             val fwkSessionClass = android.media.session.MediaSession::class.java
             val fwkMetadataClass = android.media.MediaMetadata::class.java
             val fwkSetMetadata = fwkSessionClass.declaredMethods.firstOrNull {
@@ -446,7 +446,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
         val actionFastForward = android.media.session.PlaybackState.ACTION_FAST_FORWARD
 
         // A. 拦截 PlaybackStateCompat.Builder 源头：addCustomAction 与 setActions
-        runCatching {
+        val _ = runCatching {
             val builderClass = classLoader.findClassOrNull("android.support.v4.media.session.PlaybackStateCompat\$Builder")
                 ?: classLoader.findClassOrNull("androidx.media.PlaybackStateCompat\$Builder")
             if (builderClass != null) {
@@ -494,7 +494,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
 
         // B. Framework 原生 MediaSession 层双保险过滤
-        runCatching {
+        val _ = runCatching {
             val fwkSessionClass = android.media.session.MediaSession::class.java
             val fwkStateClass = android.media.session.PlaybackState::class.java
             val fwkSetPlaybackState = fwkSessionClass.declaredMethods.firstOrNull {
@@ -522,7 +522,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
                         return@hookBefore
                     }
 
-                    runCatching {
+                    val _ = runCatching {
                         val newActions = MediaSessionActions.withTrackNavigation(origActions)
 
                         val builder = android.media.session.PlaybackState.Builder()

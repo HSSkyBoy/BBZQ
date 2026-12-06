@@ -263,14 +263,14 @@ class SettingsContentFactory(
             indexPage = category.page
             categorySections(category).forEach { spec ->
                 currentSearchSection = spec.label
-                spec.build()
+                val _ = spec.build()
             }
         }
         if (hasHiddenFeatures()) {
             indexPage = SettingsActivity.PAGE_SEA_BANGUMI_UNLOCK
             seaSections().forEach { spec ->
                 currentSearchSection = spec.label
-                spec.build()
+                val _ = spec.build()
             }
         }
         indexPage = page

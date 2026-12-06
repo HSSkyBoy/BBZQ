@@ -31,27 +31,27 @@ class DialogBlurBackgroundHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (hookedWindows.containsKey(window)) return
         hookedWindows[window] = true
 
-        runCatching {
+        val _ = runCatching {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.attributes.blurBehindRadius = BLUR_RADIUS_PX
             window.setBackgroundBlurRadius(BLUR_RADIUS_PX)
 
             val listener = Consumer<Boolean> { enabled ->
-                runCatching {
+                val _ = runCatching {
                     window.setDimAmount(if (enabled) BLUR_DIM_AMOUNT else FALLBACK_DIM_AMOUNT)
                 }
             }
             val decorView = window.decorView
             decorView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {
-                    runCatching {
+                    val _ = runCatching {
                         window.windowManager.addCrossWindowBlurEnabledListener(listener)
                     }
                 }
 
                 override fun onViewDetachedFromWindow(v: View) {
-                    runCatching {
+                    val _ = runCatching {
                         window.windowManager.removeCrossWindowBlurEnabledListener(listener)
                     }
                 }

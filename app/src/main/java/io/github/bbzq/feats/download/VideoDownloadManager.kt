@@ -252,8 +252,8 @@ object VideoDownloadManager {
                 e.printStackTrace()
                 postProgress(activity, onProgress, "下载失败: ${e.message}", -1)
             } finally {
-                runCatching { if (videoFile.exists()) videoFile.delete() }
-                runCatching { if (audioFile.exists()) audioFile.delete() }
+                val _ = runCatching { if (videoFile.exists()) videoFile.delete() }
+                val _ = runCatching { if (audioFile.exists()) audioFile.delete() }
                 isDownloading.set(false)
             }
         }.start()

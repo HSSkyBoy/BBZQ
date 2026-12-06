@@ -197,7 +197,7 @@ class RewardAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     private fun backdateJumpClock(jumpClockField: Field?) {
         if (jumpClockField == null) return
-        runCatching {
+        val _ = runCatching {
             jumpClockField.set(null, System.currentTimeMillis() - JUMP_FAST_FORWARD_MS)
         }
     }
@@ -205,7 +205,7 @@ class RewardAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
     /** The display records the jump start on the elapsed-realtime clock and credits the time on return. */
     private fun backdateJumpStart(display: Any?, jumpStartField: Field?) {
         if (display == null || jumpStartField == null) return
-        runCatching {
+        val _ = runCatching {
             if (jumpStartField.get(display) != null) {
                 jumpStartField.set(display, SystemClock.elapsedRealtime() - JUMP_FAST_FORWARD_MS)
             }
@@ -214,7 +214,7 @@ class RewardAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     private fun invokeSetElapsedTime(target: Any?, elapsedMs: Long) {
         if (target == null) return
-        runCatching {
+        val _ = runCatching {
             target.javaClass.methods.firstOrNull { method ->
                 method.parameterTypes.contentEquals(arrayOf(Long::class.javaPrimitiveType!!)) &&
                     (method.name == "setElapsedTime" || method.name.startsWith("setElapsedTime\$"))

@@ -41,7 +41,7 @@ internal object QualityRangePolicy {
                 }
             }
         } catch (failure: Throwable) {
-            updates.forEach { (flow, setter, values) -> runCatching { setter.invoke(flow, values.first) } }
+            updates.forEach { (flow, setter, values) -> val _ = runCatching { setter.invoke(flow, values.first) } }
             throw failure
         }
     }

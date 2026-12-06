@@ -97,7 +97,7 @@ object DexKitBridgeProvider {
         val candidateApkPaths = mutableListOf<String>()
 
         context?.let { ctx ->
-            runCatching {
+            val _ = runCatching {
                 val appInfo = ctx.packageManager.getApplicationInfo("io.github.bbzq", 0)
                 appInfo.nativeLibraryDir?.takeIf { it.isNotBlank() }?.let { candidateNativeDirs += it }
                 appInfo.sourceDir?.takeIf { it.isNotBlank() }?.let { candidateApkPaths += it }
@@ -111,13 +111,13 @@ object DexKitBridgeProvider {
         val cl = DexKitBridgeProvider::class.java.classLoader
         if (cl != null) {
             // LspModuleClassLoader has private field 'apk'
-            runCatching {
+            val _ = runCatching {
                 val apkField = cl.javaClass.declaredFields.firstOrNull { it.name == "apk" }
                 apkField?.isAccessible = true
                 (apkField?.get(cl) as? String)?.takeIf { it.isNotBlank() }?.let { candidateApkPaths += it }
             }
             // Or extract from toString(), e.g. LspModuleClassLoader[module=/data/app/.../base.apk, ...]
-            runCatching {
+            val _ = runCatching {
                 val clStr = cl.toString()
                 Regex("module=([^,\\]]+)").find(clStr)?.groupValues?.get(1)?.trim()?.let {
                     if (it.isNotBlank()) candidateApkPaths += it

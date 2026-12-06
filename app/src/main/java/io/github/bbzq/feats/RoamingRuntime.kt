@@ -111,7 +111,7 @@ object RoamingRuntime {
         if (packageName == WO_MIC_PACKAGE) {
             env.log("BBZQ runtime starting for $packageName (WO Mic mode)")
             ModuleSettingsBridge.attach(env.hostContext, xposed)
-            runCatching {
+            val _ = runCatching {
                 RuntimeEnvironmentInfo.recordRuntimeSnapshot(
                     hostContext = env.hostContext,
                     processName = env.processName,
@@ -129,7 +129,7 @@ object RoamingRuntime {
         if (packageName == READERA_PACKAGE) {
             env.log("BBZQ runtime starting for $packageName (ReadEra mode)")
             ModuleSettingsBridge.attach(env.hostContext, xposed)
-            runCatching {
+            val _ = runCatching {
                 RuntimeEnvironmentInfo.recordRuntimeSnapshot(
                     hostContext = env.hostContext,
                     processName = env.processName,
@@ -155,7 +155,7 @@ object RoamingRuntime {
         ModuleSettingsBridge.attach(env.hostContext, xposed)
         BbzqLevelGate.init(env.hostContext, classLoader) { env.log(it) }
         if (processScope == ProcessScope.MAIN) {
-            runCatching {
+            val _ = runCatching {
                 RuntimeEnvironmentInfo.recordRuntimeSnapshot(
                     hostContext = env.hostContext,
                     processName = env.processName,

@@ -111,7 +111,7 @@ object SymbolScanRefreshRequestHandler {
         val application = appContext as? Application
         if (application == null) {
             watchExecutor.scheduleWithFixedDelay(
-                { runCatching { handlePendingRequest("poll-fallback") } },
+                { val _ = runCatching { handlePendingRequest("poll-fallback") } },
                 FOREGROUND_POLL_MS,
                 FOREGROUND_POLL_MS,
                 TimeUnit.MILLISECONDS,
@@ -127,7 +127,7 @@ object SymbolScanRefreshRequestHandler {
             synchronized(pollLock) {
                 if (pollFuture == null || pollFuture?.isCancelled == true) {
                     pollFuture = watchExecutor.scheduleWithFixedDelay(
-                        { runCatching { handlePendingRequest("poll") } },
+                        { val _ = runCatching { handlePendingRequest("poll") } },
                         FOREGROUND_POLL_MS,
                         FOREGROUND_POLL_MS,
                         TimeUnit.MILLISECONDS,

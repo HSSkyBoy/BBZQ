@@ -142,9 +142,9 @@ object MediaMuxerUtil {
             Log.e(TAG, "mux failed with exception", e)
             return false
         } finally {
-            runCatching { videoExtractor?.release() }
-            runCatching { audioExtractor?.release() }
-            runCatching {
+            val _ = runCatching { videoExtractor?.release() }
+            val _ = runCatching { audioExtractor?.release() }
+            val _ = runCatching {
                 muxer?.stop()
                 muxer?.release()
             }

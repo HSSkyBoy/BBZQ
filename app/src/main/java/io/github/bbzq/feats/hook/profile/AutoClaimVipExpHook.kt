@@ -103,7 +103,7 @@ class AutoClaimVipExpHook(env: RoamingEnv) : BaseRoamingHook(env) {
             "已自动领取今日大会员经验"
         }
         Handler(Looper.getMainLooper()).post {
-            runCatching {
+            val _ = runCatching {
                 Toast.makeText(env.hostContext, text, Toast.LENGTH_SHORT).show()
             }
         }

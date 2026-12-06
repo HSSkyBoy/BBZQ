@@ -47,7 +47,7 @@ class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
         entry.callMethod("setSummary", ENTRY_SUMMARY)
         entry.callMethod("setPersistent", false)
         entry.callMethod("setSelectable", true)
-        runCatching { entry.callMethod("setVisible", true) }
+        val _ = runCatching { entry.callMethod("setVisible", true) }
 
         val setter = entry.javaClass.methodsNamed("setOnPreferenceClickListener")
             .firstOrNull { it.parameterCount == 1 && it.parameterTypes[0].isInterface } ?: return

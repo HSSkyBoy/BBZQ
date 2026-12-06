@@ -144,7 +144,7 @@ class ModuleSettingsBridge private constructor() : SharedPreferences {
         return runCatching {
             xposed.getRemotePreferences(ModuleSettings.PREFS_NAME)
         }.getOrNull()?.also { prefs ->
-            runCatching { prefs.registerOnSharedPreferenceChangeListener(remoteChangeListener) }
+            val _ = runCatching { prefs.registerOnSharedPreferenceChangeListener(remoteChangeListener) }
             cachedRemotePrefs = prefs
         }
     }
@@ -318,7 +318,7 @@ class ModuleSettingsBridge private constructor() : SharedPreferences {
         val previousRemote = cachedRemotePrefs
         cachedRemotePrefs = null
         if (previousRemote != null) {
-            runCatching { previousRemote.unregisterOnSharedPreferenceChangeListener(remoteChangeListener) }
+            val _ = runCatching { previousRemote.unregisterOnSharedPreferenceChangeListener(remoteChangeListener) }
         }
         synchronized(cacheLock) {
             remoteSnapshot = emptyMap()

@@ -162,7 +162,7 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 }
 
                 val isHidden = !isSettings && !title.isNullOrBlank() && title in hidden
-                runCatching { setLocalShow?.invoke(item, !isHidden) }
+                val _ = runCatching { setLocalShow?.invoke(item, !isHidden) }
 
                 if (!isHidden) {
                     kept.add(item)
@@ -374,7 +374,7 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
                         if (modified) {
                             val success = replaceItemsInPlace(rawList, toKeep)
                             if (!success) {
-                                runCatching { itemListField.set(section, toKeep) }
+                                val _ = runCatching { itemListField.set(section, toKeep) }
                             }
                         }
                     }
@@ -411,7 +411,7 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
                     if (modified) {
                         val success = replaceItemsInPlace(rawList, toKeep)
                         if (!success) {
-                            runCatching { listField.set(mineData, toKeep) }
+                            val _ = runCatching { listField.set(mineData, toKeep) }
                         }
                     }
                 }

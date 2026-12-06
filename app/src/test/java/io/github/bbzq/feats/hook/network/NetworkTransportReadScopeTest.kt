@@ -15,7 +15,7 @@ class NetworkTransportReadScopeTest {
 
     @Test fun nestedFailureDoesNotLeakOrClearTheOuterScope() {
         NetworkTransportReadScope.read {
-            runCatching { NetworkTransportReadScope.read<Unit> { error("test") } }
+            val _ = runCatching { NetworkTransportReadScope.read<Unit> { error("test") } }
             assertTrue(NetworkTransportReadScope.isActive)
         }
         assertFalse(NetworkTransportReadScope.isActive)

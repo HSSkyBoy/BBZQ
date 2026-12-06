@@ -44,7 +44,7 @@ internal object SeaBangumiDetailPolicy {
         if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
             val out = ByteArrayOutputStream()
             val buf = ByteArray(1024)
-            runCatching {
+            val _ = runCatching {
                 GZIPInputStream(ByteArrayInputStream(bytes)).use { gis ->
                     while (out.size() < maxBytes) {
                         val toRead = minOf(buf.size, maxBytes - out.size())

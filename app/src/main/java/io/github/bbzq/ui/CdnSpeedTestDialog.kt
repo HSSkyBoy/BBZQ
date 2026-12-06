@@ -372,7 +372,7 @@ class CdnSpeedTestDialog(
 
     private fun stopSpeedTest() {
         isCancelled.set(true)
-        runCatching {
+        val _ = runCatching {
             executor?.shutdownNow()
         }
         executor = null
@@ -420,7 +420,7 @@ class CdnSpeedTestDialog(
                         }
                     }
                 }
-                runCatching { latch.await(60, TimeUnit.SECONDS) }
+                val _ = runCatching { latch.await(60, TimeUnit.SECONDS) }
             } else {
                 for (item in testingItems) {
                     if (isCancelled.get()) break
@@ -430,7 +430,7 @@ class CdnSpeedTestDialog(
                     mainHandler.post { adapter.notifyDataSetChanged() }
 
                     if (cooldownSec > 0 && !isCancelled.get()) {
-                        runCatching { Thread.sleep(cooldownSec * 1000L) }
+                        val _ = runCatching { Thread.sleep(cooldownSec * 1000L) }
                     }
                 }
             }

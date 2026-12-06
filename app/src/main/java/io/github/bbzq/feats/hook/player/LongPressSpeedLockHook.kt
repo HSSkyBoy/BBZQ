@@ -152,7 +152,7 @@ class LongPressSpeedLockHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 state.active = false
                 state.suppressReleaseStopUntilMs = 0L
                 Toast.makeText(env.hostContext, "已解除倍速锁定", Toast.LENGTH_SHORT).show()
-                runCatching { stopMethod.invoke(service) }
+                val _ = runCatching { stopMethod.invoke(service) }
                 param.result = null
             }
         }
@@ -219,7 +219,7 @@ class LongPressSpeedLockHook(env: RoamingEnv) : BaseRoamingHook(env) {
                         state.active = false
                         state.suppressReleaseStopUntilMs = 0L
                         Toast.makeText(env.hostContext, "已解除倍速锁定", Toast.LENGTH_SHORT).show()
-                        runCatching { stopMethod.invoke(service) }
+                        val _ = runCatching { stopMethod.invoke(service) }
                     }
                 }
                 "Up", "Cancel" -> {

@@ -93,7 +93,7 @@ class DynamicPageHook(env: RoamingEnv) : BaseRoamingHook(env) {
         fun removeListener() {
             if (removed) return
             removed = true
-            runCatching {
+            val _ = runCatching {
                 val observer = root.viewTreeObserver
                 if (observer.isAlive) observer.removeOnGlobalLayoutListener(listener)
             }

@@ -206,7 +206,7 @@ class AiDeclaredVideoHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun toast(message: String) {
         if (message.isEmpty()) return
         mainHandler.post {
-            runCatching { Toast.makeText(env.hostContext, message, Toast.LENGTH_SHORT).show() }
+            val _ = runCatching { Toast.makeText(env.hostContext, message, Toast.LENGTH_SHORT).show() }
         }
     }
 

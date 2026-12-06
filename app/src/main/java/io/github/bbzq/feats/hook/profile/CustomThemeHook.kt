@@ -206,20 +206,20 @@ class CustomThemeHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     // 反射写 blkv:优先标准 SharedPreferences 路径,失败逐级降级适配 B 站 SharedPrefX
     private fun writeBlkv(prefs: Any, key: String, value: String): Boolean {
-        runCatching {
+        val _ = runCatching {
             val editor = prefs.javaClass.getMethod("edit").invoke(prefs) ?: return@runCatching
             editor.javaClass.getMethod("putString", String::class.java, String::class.java)
                 .invoke(editor, key, value)
             commitIfPresent(editor)
             return true
         }
-        runCatching {
+        val _ = runCatching {
             prefs.javaClass.getMethod("putString", String::class.java, String::class.java)
                 .invoke(prefs, key, value)
             commitIfPresent(prefs)
             return true
         }
-        runCatching {
+        val _ = runCatching {
             val editMethod = prefs.javaClass.methods.firstOrNull { m ->
                 m.parameterCount == 0 && m.returnType.name.contains("Editor")
             } ?: return@runCatching
@@ -235,8 +235,8 @@ class CustomThemeHook(env: RoamingEnv) : BaseRoamingHook(env) {
     }
 
     private fun commitIfPresent(editor: Any) {
-        runCatching { editor.javaClass.getMethod("apply").invoke(editor) }
-            .getOrElse { runCatching { editor.javaClass.getMethod("commit").invoke(editor) } }
+        val _ = runCatching { editor.javaClass.getMethod("apply").invoke(editor) }
+            .recoverCatching { editor.javaClass.getMethod("commit").invoke(editor) }
     }
 
     // 读取边界拦截:所有 blkv 读取经过 SharedPrefX.get,读下拉配置时强制返回自制 JSON,
@@ -296,7 +296,7 @@ class CustomThemeHook(env: RoamingEnv) : BaseRoamingHook(env) {
             putColorArray(field, color)
         }
         symbols.themeIdHelperColorId?.let { field ->
-            runCatching {
+            val _ = runCatching {
                 @Suppress("UNCHECKED_CAST")
                 val ids = field.get(null) as? SparseArray<Any?> ?: return@runCatching
                 ids.put(CUSTOM_THEME_ID1, CUSTOM_THEME_ID1)

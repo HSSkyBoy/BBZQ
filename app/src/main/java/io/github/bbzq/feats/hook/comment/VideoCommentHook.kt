@@ -208,7 +208,7 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
                             field.isAccessible = true
                             val value = runCatching { field.get(item) }.getOrNull() ?: return@forEach
                             if (value.javaClass.simpleName.contains("Follow", ignoreCase = true)) {
-                                runCatching { field.set(item, null) }
+                                val _ = runCatching { field.set(item, null) }
                             }
                         }
                     }
@@ -311,7 +311,7 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
             requestName,
             "com.bapis.bilibili.main.community.reply.v1.$reply", enabled,
             requestFilter = ::disableSearchUnderline,
-        ) { payload -> copyProtobufReply(payload) { cleanup(it) } }
+        ) { payload -> copyProtobufReply(payload) { val _ = cleanup(it) } }
         javaHooks + env.hookKotlinMoss(
             "com.bapis.bilibili.main.community.reply.v1.KReplyMoss",
             rpc,
@@ -419,11 +419,11 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 resolveReplyCleanupMethods(current.javaClass)
             }
             if (options.removeQoe) {
-                methods.clearQoe?.let { runCatching { it.invoke(current) } }
+                methods.clearQoe?.let { val _ = runCatching { it.invoke(current) } }
             }
             if (options.removeOperation) {
                 methods.clearOperations.forEach { method ->
-                    runCatching { method.invoke(current) }
+                    val _ = runCatching { method.invoke(current) }
                 }
             }
 
@@ -468,7 +468,7 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val itemCase = noArgMethod(card.javaClass, "getItemCase")
                 ?.let { runCatching { it.invoke(card) }.getOrNull() }
             if (itemCase?.toString() == HOTSPOT_ITEM_CASE) {
-                runCatching { removeCard.invoke(target, index) }
+                val _ = runCatching { removeCard.invoke(target, index) }
             }
         }
     }

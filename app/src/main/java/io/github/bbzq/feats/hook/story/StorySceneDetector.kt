@@ -145,7 +145,7 @@ internal object StorySceneDetector {
 
     fun recordStoryKey(request: Any?) {
         if (request == null) return
-        runCatching {
+        val _ = runCatching {
             val bvid = (request.callMethod("getBvid") as? String)?.takeIf { it.isNotBlank() }
             if (bvid != null) recordStoryKey(bvid)
 

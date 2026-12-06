@@ -220,7 +220,7 @@ class ShareHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val label = clip.description.label
             ShareLinkPurifier.purifyTextAsync(purified, transformAv) { resolved ->
                 if (clipGeneration.get() != generation) return@purifyTextAsync
-                runCatching { clipboard.setPrimaryClip(ClipData.newPlainText(label, resolved)) }
+                val _ = runCatching { clipboard.setPrimaryClip(ClipData.newPlainText(label, resolved)) }
             }
         }
         return 1

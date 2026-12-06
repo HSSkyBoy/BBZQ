@@ -99,7 +99,7 @@ class RiskControlSpoofHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun hookInstalledAppCheck(riskCollectClass: Class<*>): Boolean {
         val candidateClasses = buildList {
             add(riskCollectClass)
-            runCatching { addAll(riskCollectClass.declaredClasses) }
+            val _ = runCatching { addAll(riskCollectClass.declaredClasses) }
             classLoader.findClassOrNull("$RISK_COLLECT_CLASS\$a")?.let { if (it !in this) add(it) }
             classLoader.findClassOrNull("$RISK_COLLECT_CLASS\$Companion")?.let { if (it !in this) add(it) }
         }

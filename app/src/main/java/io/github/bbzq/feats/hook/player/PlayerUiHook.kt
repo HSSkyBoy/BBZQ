@@ -105,7 +105,7 @@ class PlayerUiHook(env: RoamingEnv) : BaseRoamingHook(env) {
     // 清理播放器向系统注册的边缘手势排除区（systemGestureExclusionRects），防止侧滑返回失效
     private fun ensureSystemGestureExclusionSafe(activity: Activity) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching {
+            val _ = runCatching {
                 val decor = activity.window?.decorView ?: return@runCatching
                 decor.systemGestureExclusionRects = emptyList<Rect>()
                 synchronized(gestureExclusionAttached) {
@@ -287,7 +287,7 @@ class PlayerUiHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun logStoryServiceSchemaOnce(serviceClass: Class<*>) {
         if (serviceSchemaLogged) return
         serviceSchemaLogged = true
-        runCatching {
+        val _ = runCatching {
             val fields = serviceClass.declaredFields.joinToString(", ") { "${it.name}:${it.type.simpleName}" }
             val methods = serviceClass.declaredMethods.joinToString(", ") {
                 "${it.name}(${it.parameterTypes.joinToString(",") { p -> p.simpleName }}):${it.returnType.simpleName}"
@@ -345,7 +345,7 @@ class PlayerUiHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun revealPortraitControls(view: View) {
         if (isPortraitControl(view)) {
             // 控件尚未完成依赖注入时 setVisibility 会抛异常，本轮跳过，下一轮布局再处理。
-            runCatching {
+            val _ = runCatching {
                 if (view.visibility != View.GONE) {
                     view.visibility = View.GONE
                 }

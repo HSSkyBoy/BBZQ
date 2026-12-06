@@ -185,7 +185,7 @@ object ResolverCdnSelector {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val loaded = mutableMapOf<String, Double>()
         if (System.currentTimeMillis() - prefs.getLong(PREF_UPDATED_AT, 0L) < HISTORY_MAX_AGE_MILLIS) {
-            runCatching {
+            val _ = runCatching {
                 val json = JSONObject(prefs.getString(PREF_SCORES, null) ?: "{}")
                 json.keys().forEach { key -> loaded[key] = json.optDouble(key) }
             }

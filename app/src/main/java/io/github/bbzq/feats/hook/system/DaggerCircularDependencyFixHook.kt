@@ -109,9 +109,9 @@ class DaggerCircularDependencyFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
         val directB = thisObj.getObjectField("b") ?: thisObj.getObjectField("instance")
         val sentinelC = clazz.getStaticObjectField("c") ?: clazz.getStaticObjectField("UNINITIALIZED")
         if (directB != null && directB !== sentinelC) {
-            runCatching { thisObj.setObjectField("b", directB) }
-            runCatching { thisObj.setObjectField("a", null) }
-            runCatching { thisObj.setObjectField("provider", null) }
+            val _ = runCatching { thisObj.setObjectField("b", directB) }
+            val _ = runCatching { thisObj.setObjectField("a", null) }
+            val _ = runCatching { thisObj.setObjectField("provider", null) }
             return directB
         }
 

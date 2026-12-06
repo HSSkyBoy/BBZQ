@@ -26,7 +26,7 @@ class HomeFrameHook(env: RoamingEnv) : BaseRoamingHook(env) {
                             val result = chain.proceed(chain.getArgs().toTypedArray())
                             if (previous == 0) {
                                 runCatching { process(chain.getThisObject(), symbols) }
-                                    .onFailure { failure -> runCatching { log("HomeFrame model processor failed", failure) } }
+                                    .onFailure { failure -> val _ = runCatching { log("HomeFrame model processor failed", failure) } }
                             }
                             result
                         } finally {

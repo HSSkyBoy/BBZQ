@@ -67,7 +67,7 @@ class VideoQualityHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 }
                 if (isEffectiveVip != null) {
                     env.hookBefore(isEffectiveVip) { param ->
-                        runCatching {
+                        val _ = runCatching {
                             if (StorySceneDetector.isStoryForeground()) return@hookBefore
                             val trace = Thread.currentThread().stackTrace
                             val limit = minOf(trace.size, 15)

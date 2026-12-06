@@ -150,7 +150,7 @@ internal fun scanStoryDanmaku(
     // 1. DexKit-based resolution (fast & version-independent)
     val currentBridge = bridge()
     if (currentBridge != null) {
-        runCatching {
+        val _ = runCatching {
             val candidateMethods = currentBridge.findMethod(
                 FindMethod.create()
                     .searchPackages("com.bilibili.video.story")

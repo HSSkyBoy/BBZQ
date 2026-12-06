@@ -412,7 +412,7 @@ private fun Method.isPausedPageRequestMethod(): Boolean =
 private fun findGeminiBindingComponentClass(classLoader: ClassLoader): Class<*>? {
     // 基底類名每版混淆位移（9.21 為 k、9.22 為 j）：優先從未混淆的 RelateGameComponent 的父類推得。
     val fromRelateGame = classLoader.loadClassOrNull(RELATE_GAME_COMPONENT_CLASS)
-        ?.let { generateSequence(it.superclass) { type -> type.superclass } }
+        ?.let { generateSequence<Class<*>>(it.superclass) { type -> type.superclass } }
         ?.firstOrNull { it.isGeminiBindingComponentBase() }
     if (fromRelateGame != null) return fromRelateGame
     // 不再回退到「第一個能載入的候選」：名稱位移後那往往是無關類，會讓後續匹配錯位。

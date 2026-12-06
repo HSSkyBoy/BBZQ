@@ -54,7 +54,7 @@ class VideoEndRecommendHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
         if (executeViewMethod != null) {
             env.hookAfter(executeViewMethod) { param ->
-                runCatching {
+                val _ = runCatching {
                     val reply = param.result ?: return@runCatching
                     val relatesList = reply.callMethod("getRelatesList") as? List<*> ?: return@runCatching
                     val pureVideos = relatesList.filterNotNull().filter { card ->
@@ -377,7 +377,7 @@ class VideoEndRecommendHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
                 if (isRootViewGetter) {
                     env.hookAfter(method) { param ->
-                        runCatching {
+                        val _ = runCatching {
                             if (!shouldHide()) return@runCatching
                             val originalView = param.result as? View ?: return@runCatching
                             hideWidgetAndSlotContainer(originalView)
@@ -386,7 +386,7 @@ class VideoEndRecommendHook(env: RoamingEnv) : BaseRoamingHook(env) {
                     count++
                 } else if (methodName == "onWidgetShow" || methodName == "show") {
                     env.hookAfter(method) { param ->
-                        runCatching {
+                        val _ = runCatching {
                             if (!shouldHide()) return@runCatching
                             val widget = param.thisObject ?: return@runCatching
                             val contentViewMethod = widget.javaClass.methods.firstOrNull {

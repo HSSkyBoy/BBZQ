@@ -34,7 +34,7 @@ class AllowMiniPlayHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
         val forceAllow: (Any?) -> Unit = { instance ->
             if (instance != null && runCatching { typeField.get(instance) == miniPlayerType }.getOrDefault(false)) {
-                runCatching {
+                val _ = runCatching {
                     supportField.setBoolean(instance, true)
                     disableField?.setBoolean(instance, false)
                     (unsupportedSceneField?.get(instance) as? MutableList<*>)?.clear()

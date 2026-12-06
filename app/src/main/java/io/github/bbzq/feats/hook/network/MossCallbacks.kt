@@ -33,7 +33,7 @@ internal class Gate {
                     queue.removeAt(0)
                 }
             } ?: return
-            runCatching(next)
+            val _ = runCatching(next)
         }
     }
 }

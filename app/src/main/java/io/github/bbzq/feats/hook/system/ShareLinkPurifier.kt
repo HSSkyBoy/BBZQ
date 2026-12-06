@@ -36,7 +36,7 @@ internal object ShareLinkPurifier {
     // result only when it differs from [text].
     fun purifyTextAsync(text: String, transformAv: Boolean, onPurified: (String) -> Unit) {
         resolveExecutor.execute {
-            runCatching {
+            val _ = runCatching {
                 val purified = purifyText(text, transformAv)
                 if (purified != text) onPurified(purified)
             }
@@ -52,7 +52,7 @@ internal object ShareLinkPurifier {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             if (pendingShortLinks.add(shortLink)) {
                 resolveExecutor.execute {
-                    runCatching { fetchShortLinkTarget(shortLink) }
+                    val _ = runCatching { fetchShortLinkTarget(shortLink) }
                     pendingShortLinks.remove(shortLink)
                 }
             }

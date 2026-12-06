@@ -23,7 +23,7 @@ object NetworkTypeDetector {
     }
 
     private fun detectCellular(context: Context): Boolean {
-        runCatching {
+        val _ = runCatching {
             if (context.checkSelfPermission(Manifest.permission.ACCESS_NETWORK_STATE) != PackageManager.PERMISSION_GRANTED) {
                 return@runCatching
             }

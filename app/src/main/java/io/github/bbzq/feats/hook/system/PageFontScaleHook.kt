@@ -88,7 +88,7 @@ class PageFontScaleHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     @Suppress("DEPRECATION")
     private fun applyFontScale(res: Resources, scale: Float) {
-        runCatching {
+        val _ = runCatching {
             val config = res.configuration ?: return
             val metrics = res.displayMetrics
             val targetScaledDensity = metrics.density * scale

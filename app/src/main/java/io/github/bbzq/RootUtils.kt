@@ -198,7 +198,7 @@ object RootUtils {
         callback: (success: Boolean, errorMessage: String?, method: String?) -> Unit,
     ) {
         // Called on the main thread, before the dialog's success handler closes the module pages.
-        runCatching {
+        val _ = runCatching {
             val foregroundIntent = Intent(launchIntent).apply {
                 // Bring the launcher to the front even if SettingsActivity shares the host task.
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -228,7 +228,7 @@ object RootUtils {
             val listener = object : Shizuku.OnRequestPermissionResultListener {
                 override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
                     if (requestCode != SHIZUKU_REQUEST_CODE) return
-                    runCatching { Shizuku.removeRequestPermissionResultListener(this) }
+                    val _ = runCatching { Shizuku.removeRequestPermissionResultListener(this) }
                     // Run the entire restart off the main thread, including waiting for launch.
                     executor.execute {
                         val result = if (grantResult == PackageManager.PERMISSION_GRANTED) {
@@ -245,7 +245,7 @@ object RootUtils {
                 Shizuku.addRequestPermissionResultListener(listener)
                 Shizuku.requestPermission(SHIZUKU_REQUEST_CODE)
             }.onFailure {
-                runCatching { Shizuku.removeRequestPermissionResultListener(listener) }
+                val _ = runCatching { Shizuku.removeRequestPermissionResultListener(listener) }
                 finishRestart(Result.failure(it), rootError, callback)
             }
             return

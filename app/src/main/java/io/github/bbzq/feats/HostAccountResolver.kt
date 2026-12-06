@@ -80,7 +80,7 @@ internal object HostAccountResolver {
 
     private fun resolveLevel(profile: Any?): Int {
         if (profile == null) return 0
-        runCatching {
+        val _ = runCatching {
             val methodLevel = profile.callMethod("getLevel")
             if (methodLevel is Number) return methodLevel.toInt()
         }

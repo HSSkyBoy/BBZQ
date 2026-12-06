@@ -66,9 +66,9 @@ class SplashAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun clearMutableList(target: Any, fieldName: String) {
         val list = target.getObjectField(fieldName) as? List<*> ?: return
         if (list is MutableList<*>) {
-            runCatching { list.clear() }
+            val _ = runCatching { list.clear() }
         } else {
-            runCatching {
+            val _ = runCatching {
                 val field = target.javaClass.allFields().firstOrNull { it.name == fieldName }
                     ?: target.javaClass.getDeclaredField(fieldName)
                 field.isAccessible = true
@@ -82,7 +82,7 @@ class SplashAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
             .filter { List::class.java.isAssignableFrom(it.type) }
             .forEach { field ->
                 field.isAccessible = true
-                runCatching {
+                val _ = runCatching {
                     val list = field.get(target) as? List<*>
                     if (list is MutableList<*>) {
                         list.clear()
@@ -99,7 +99,7 @@ class SplashAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
             .filter { it.type != String::class.java && it.type.name !in JSON_OBJECT_CLASSES }
             .forEach { field ->
                 field.isAccessible = true
-                runCatching {
+                val _ = runCatching {
                     val value = field.get(target)
                     if (value is MutableList<*>) {
                         value.clear()
