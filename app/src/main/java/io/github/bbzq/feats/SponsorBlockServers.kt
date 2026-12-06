@@ -18,11 +18,21 @@ import org.json.JSONObject
  *   鏡像（`mode: mirror`）對寫入回 `405 {"error":"read_only_mirror"}`，遇到即標記並改送下一個節點。
  */
 object SponsorBlockServers {
-    /** 優先順序：bsb.mugendaimewtype.com → bsb.prts.cc。 */
+    /**
+     * 讀取優先順序：BBZQ 預設鏡像 bsb.nkbe.top → 主站 bsb.prts.cc → 鏡像 bsb.mugendaimewtype.com。
+     * 來源：https://nkbe.top/bilisponsorblock/servers.json（primary: bsb.prts.cc）。
+     */
     val ADDRESSES = listOf(
-        "https://bsb.mugendaimewtype.com",
+        "https://bsb.nkbe.top",
         "https://bsb.prts.cc",
+        "https://bsb.mugendaimewtype.com",
     )
+
+    /** servers.json 標示的主站；capabilities 取不到時，寫入仍優先送這裡。 */
+    private const val PRIMARY_HINT = "https://bsb.prts.cc"
+
+    /** servers.json 標示的鏡像；capabilities 取不到時不送寫入。 */
+    private val MIRROR_HINTS = setOf("https://bsb.nkbe.top", "https://bsb.mugendaimewtype.com")
 
     private const val REQUEST_ORIGIN = "BBZQ"
     private val USER_AGENT = "Mozilla/5.0 (Linux; Android; Xposed; NkBe) BBZQ/${BuildConfig.RELEASE_NAME}"
@@ -85,11 +95,21 @@ object SponsorBlockServers {
         return role
     }
 
-    /** 寫入順序：已知 primary 在前，未知角色（舊版服務端沒有 capabilities）次之，已知鏡像排除。 */
+    /**
+     * 寫入順序：capabilities 確認的 primary 在前；角色未知時依 servers.json 的提示，
+     * 主站提示優先、鏡像提示排除，其餘未知節點最後。
+     */
     private fun writeOrder(): List<String> {
         val order = readOrder()
-        val roles = order.associateWith { roleOf(it) }
-        return order.filter { roles[it] == Role.PRIMARY } + order.filter { roles[it] == null }
+        val roles = order.associateWith { address ->
+            roleOf(address) ?: when (address) {
+                PRIMARY_HINT -> Role.PRIMARY
+                in MIRROR_HINTS -> Role.MIRROR
+                else -> null
+            }
+        }
+        val primaries = order.filter { roles[it] == Role.PRIMARY }.sortedByDescending { it == PRIMARY_HINT }
+        return primaries + order.filter { roles[it] == null }
     }
 
     class WriteResponse(val address: String, val code: Int, val body: String) {
