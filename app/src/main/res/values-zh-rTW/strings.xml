@@ -540,11 +540,11 @@
     <string name="playback_custom_long_press_speed_value_title">長按倍速數值</string>
     <string name="playback_custom_long_press_speed_value_summary">目前：%1$.1f 倍</string>
     <string name="cdn_wifi_priority_title">CDN 設定</string>
-    <string name="cdn_wifi_priority_summary_empty">依序使用：備用 URL → 基礎 URL（不推薦）</string>
-    <string name="cdn_wifi_priority_summary_set">依序使用：備用 URL → %1$s → 基礎 URL（不推薦）</string>
+    <string name="cdn_wifi_priority_summary_empty">未啟用（使用嗶哩嗶哩預設線路）</string>
+    <string name="cdn_wifi_priority_summary_set">依序使用：%1$s → 原始非 PCDN 線路（保底）</string>
     <string name="cdn_cellular_priority_title">行動網路 CDN 設定</string>
-    <string name="cdn_cellular_priority_summary_empty">依序使用：備用 URL → 基礎 URL（不推薦）</string>
-    <string name="cdn_cellular_priority_summary_set">依序使用：備用 URL → %1$s → 基礎 URL（不推薦）</string>
+    <string name="cdn_cellular_priority_summary_empty">未設定（跟隨上方 CDN 設定或預設線路）</string>
+    <string name="cdn_cellular_priority_summary_set">依序使用：%1$s → 原始非 PCDN 線路（保底）</string>
     <string name="cdn_priority_dialog_title_wifi">CDN 設定（Wi-Fi）</string>
     <string name="cdn_priority_dialog_title_cellular">CDN 設定（行動網路）</string>
     <string name="cdn_priority_add">新增節點</string>
@@ -552,7 +552,7 @@
     <string name="cdn_priority_hint">最多 5 個節點；連線失敗時自動改用下一個</string>
     <string name="cdn_priority_limit">最多只能選擇 5 個 CDN 節點</string>
     <string name="cdn_audio_independent_title">音訊不跟隨 CDN 設定</string>
-    <string name="cdn_audio_independent_summary">直接採用備用 URL，可解決部分影片無聲的問題</string>
+    <string name="cdn_audio_independent_summary">保留音訊串流原始線路，不改寫為自訂 CDN，可解決部分影片無聲的問題</string>
     <string name="custom_cdn_host_dialog_title">選擇 CDN 節點</string>
     <string name="custom_cdn_host_custom">輸入自訂 Host</string>
     <string name="custom_cdn_host_invalid">請輸入有效的 CDN Host。</string>

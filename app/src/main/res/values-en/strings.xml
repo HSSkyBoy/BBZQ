@@ -533,11 +533,11 @@
     <string name="playback_custom_long_press_speed_value_title">Long-press speed</string>
     <string name="playback_custom_long_press_speed_value_summary">Current: %1$.1fx</string>
     <string name="cdn_wifi_priority_title">CDN settings</string>
-    <string name="cdn_wifi_priority_summary_empty">Used in order: backup URL → base URL (not recommended)</string>
-    <string name="cdn_wifi_priority_summary_set">Used in order: backup URL → %1$s → base URL (not recommended)</string>
+    <string name="cdn_wifi_priority_summary_empty">Disabled (uses Bilibili default CDN)</string>
+    <string name="cdn_wifi_priority_summary_set">Used in order: %1$s → original non-PCDN URL (fallback)</string>
     <string name="cdn_cellular_priority_title">Mobile data CDN settings</string>
-    <string name="cdn_cellular_priority_summary_empty">Used in order: backup URL → base URL (not recommended)</string>
-    <string name="cdn_cellular_priority_summary_set">Used in order: backup URL → %1$s → base URL (not recommended)</string>
+    <string name="cdn_cellular_priority_summary_empty">Not set (follows CDN settings above or default CDN)</string>
+    <string name="cdn_cellular_priority_summary_set">Used in order: %1$s → original non-PCDN URL (fallback)</string>
     <string name="cdn_priority_dialog_title_wifi">CDN settings (Wi-Fi)</string>
     <string name="cdn_priority_dialog_title_cellular">CDN settings (mobile data)</string>
     <string name="cdn_priority_add">Add node</string>
@@ -545,7 +545,7 @@
     <string name="cdn_priority_hint">Up to 5 nodes. If a connection fails, the next one is used automatically.</string>
     <string name="cdn_priority_limit">You can choose up to 5 CDN nodes</string>
     <string name="cdn_audio_independent_title">Audio ignores CDN settings</string>
-    <string name="cdn_audio_independent_summary">Uses the backup URL directly. Can fix videos with no sound.</string>
+    <string name="cdn_audio_independent_summary">Keep original audio stream URLs instead of rewriting to custom CDN. Can fix videos with no sound.</string>
     <string name="custom_cdn_host_dialog_title">Choose a CDN node</string>
     <string name="custom_cdn_host_custom">Enter a custom host</string>
     <string name="custom_cdn_host_invalid">Please enter a valid CDN host.</string>

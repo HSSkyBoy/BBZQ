@@ -786,7 +786,7 @@ private fun SettingsContentFactory.createCustomCdnCellularRow(): View {
         registerSearchTarget(
             this,
             context.getString(R.string.cdn_cellular_priority_title),
-            context.getString(R.string.cdn_wifi_priority_summary_empty),
+            context.getString(R.string.cdn_cellular_priority_summary_empty),
             "action:${context.getString(R.string.cdn_cellular_priority_title)}",
             isEnabledProvider = {
                 prefs.getBoolean(ModuleSettings.KEY_CDN_CELLULAR_ENABLED, false) &&

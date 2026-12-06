@@ -580,11 +580,11 @@
     <string name="playback_custom_long_press_speed_value_title">长按倍速数值</string>
     <string name="playback_custom_long_press_speed_value_summary">当前：%1$.1f 倍</string>
     <string name="cdn_wifi_priority_title">CDN 设置</string>
-    <string name="cdn_wifi_priority_summary_empty">依次使用：备用 URL → 基础 URL（不推荐）</string>
-    <string name="cdn_wifi_priority_summary_set">依次使用：备用 URL → %1$s → 基础 URL（不推荐）</string>
+    <string name="cdn_wifi_priority_summary_empty">未启用（使用哔哩哔哩默认线路）</string>
+    <string name="cdn_wifi_priority_summary_set">依次使用：%1$s → 原始非 PCDN 线路（兜底）</string>
     <string name="cdn_cellular_priority_title">蜂窝网络 CDN 设置</string>
-    <string name="cdn_cellular_priority_summary_empty">依次使用：备用 URL → 基础 URL（不推荐）</string>
-    <string name="cdn_cellular_priority_summary_set">依次使用：备用 URL → %1$s → 基础 URL（不推荐）</string>
+    <string name="cdn_cellular_priority_summary_empty">未设置（跟随上方 CDN 设置或默认线路）</string>
+    <string name="cdn_cellular_priority_summary_set">依次使用：%1$s → 原始非 PCDN 线路（兜底）</string>
     <string name="cdn_priority_dialog_title_wifi">CDN 设置（Wi-Fi）</string>
     <string name="cdn_priority_dialog_title_cellular">CDN 设置（蜂窝网络）</string>
     <string name="cdn_priority_add">新增节点</string>
@@ -592,7 +592,7 @@
     <string name="cdn_priority_hint">最多 5 个节点；连线失败自动 fallback 至下一个</string>
     <string name="cdn_priority_limit">最多只能选择 5 个 CDN 节点</string>
     <string name="cdn_audio_independent_title">音频不跟随 CDN 设置</string>
-    <string name="cdn_audio_independent_summary">直接采用备用 URL，可解决部分视频无声问题</string>
+    <string name="cdn_audio_independent_summary">保留音频流原始线路，不改写为自定义 CDN，可解决部分视频无声问题</string>
     <string name="custom_cdn_host_dialog_title">选择 CDN 节点</string>
     <string name="custom_cdn_host_custom">输入自定义 Host</string>
     <string name="custom_cdn_host_invalid">请输入有效的 CDN Host。</string>
