@@ -155,7 +155,7 @@ kotlin {
             "-Xno-param-assertions",
             "-Xno-call-assertions",
             "-Xno-receiver-assertions",
-            "-language-version=2.4",
+            "-language-version=2.5",
         )
     }
 }

@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 agp = "9.5.2"
 libxposedApi = "102.0.0"
 libxposedService = "102.0.0"
