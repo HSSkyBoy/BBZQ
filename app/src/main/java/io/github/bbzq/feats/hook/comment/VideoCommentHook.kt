@@ -24,9 +24,13 @@ import kotlin.Unit
 import org.json.JSONObject
 
 class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
+    private var aiNotice: CommentAiNotice? = null
+    @Volatile private var cachedRules: Pair<String, CommentAuthorRules>? = null
+
     override fun startHook() {
         if (env.processName != env.packageName) return
 
+        if (ModuleSettings.isCommentAiNoticeEnabled(prefs)) aiNotice = CommentAiNotice(env)
         val disableComment = ModuleSettings.isCommentDisableEnabled(prefs)
         val noQuickReply = ModuleSettings.isCommentNoQuickReplyEnabled(prefs)
         val noVote = ModuleSettings.isCommentNoVoteEnabled(prefs)
@@ -40,6 +44,7 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
             return
         }
 
+        val noticeHooks = aiNotice?.install() ?: 0
         val kotlinHooks = (if (cleanupActive || noSearch || noEmptyPage || noVote) hookKotlinReplyCleanup() else 0) + env.hookComposeComments()
         val symbols = env.symbols?.videoComment?.restore(classLoader)
         if (symbols == null) {
@@ -47,7 +52,7 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
             return
         }
 
-        var count = kotlinHooks
+        var count = kotlinHooks + noticeHooks
         if (disableComment) count += hookDisableComment(symbols)
         if (noQuickReply) count += hookQuickReply(symbols)
         if (noVote) count += hookVoteWidgets(symbols)
@@ -383,6 +388,22 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
     }
 
+    private fun authorFilter(): CommentAuthorFilter? {
+        val rules = if (ModuleSettings.isCommentAuthorFilterEnabled(prefs)) {
+            val raw = ModuleSettings.getCommentAuthorRulesText(prefs)
+            cachedRules?.takeIf { it.first == raw }?.second ?: CommentAuthorRules.compile(raw).also {
+                cachedRules = raw to it
+            }
+        } else CommentAuthorRules.EMPTY
+        val bots = ModuleSettings.isCommentBotEnabled(prefs)
+        val calls = ModuleSettings.isCommentCallBotEnabled(prefs)
+        val notice = aiNotice?.takeIf { ModuleSettings.isCommentAiNoticeEnabled(prefs) }
+        if (!rules.active && !bots && !calls && notice == null) return null
+        return CommentAuthorFilter(rules, bots, calls, notice?.let { it::contains }) { target, name ->
+            runCatching { noArgMethod(target.javaClass, name)?.invoke(target) }.getOrNull()
+        }
+    }
+
     private fun currentReplyCleanupOptions(): ReplyCleanupOptions {
         val keywords = if (ModuleSettings.isCommentKeywordFilterEnabled(prefs)) {
             ModuleSettings.parseCommentKeywords(ModuleSettings.getCommentKeywordsText(prefs))
@@ -400,6 +421,7 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
             removeHotspot = ModuleSettings.isCommentNoHotspotEnabled(prefs),
             keywords = keywords,
             minLevel = minLevel,
+            authors = authorFilter(),
         )
     }
 
@@ -486,7 +508,7 @@ class VideoCommentHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 return true
             }
         }
-        return false
+        return options.authors?.matches(node) == true
     }
 
     private fun readReplyMessage(node: Any): String? {
@@ -671,8 +693,9 @@ private data class ReplyCleanupOptions(
     val removeHotspot: Boolean,
     val keywords: List<String>,
     val minLevel: Int,
+    val authors: CommentAuthorFilter?,
 ) {
-    val filtersActive: Boolean get() = keywords.isNotEmpty() || minLevel > 0
+    val filtersActive: Boolean get() = keywords.isNotEmpty() || minLevel > 0 || authors != null
     val active: Boolean get() = removeQoe || removeOperation || removeHotspot || filtersActive
 }
 

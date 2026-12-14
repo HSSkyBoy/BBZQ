@@ -395,6 +395,10 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
     ),
     SettingsCategory.COMMENT to listOf(
         ModuleSettings.KEY_COMMENT_KEYWORD_FILTER_ENABLED to false,
+        ModuleSettings.KEY_COMMENT_AUTHOR_FILTER_ENABLED to false,
+        ModuleSettings.KEY_COMMENT_BOT_ENABLED to false,
+        ModuleSettings.KEY_COMMENT_CALL_BOT_ENABLED to false,
+        ModuleSettings.KEY_COMMENT_AI_NOTICE_ENABLED to false,
         ModuleSettings.KEY_COMMENT_MIN_LEVEL_ENABLED to false,
         ModuleSettings.KEY_COMMENT_DISABLE to false,
         ModuleSettings.KEY_COMMENT_NO_QUICK_REPLY to false,
@@ -475,6 +479,7 @@ private fun SettingsContentFactory.shouldRefreshAfterSwitchChanged(key: String):
         key == ModuleSettings.KEY_CUSTOM_HOME_RECOMMEND_TAB_FILTER_ENABLED ||
         key == ModuleSettings.KEY_DYNAMIC_KEYWORD_FILTER_ENABLED ||
         key == ModuleSettings.KEY_COMMENT_KEYWORD_FILTER_ENABLED ||
+        key == ModuleSettings.KEY_COMMENT_AUTHOR_FILTER_ENABLED ||
         key == ModuleSettings.KEY_COMMENT_MIN_LEVEL_ENABLED ||
         key == ModuleSettings.KEY_SKIP_VIDEO_AD_ENABLED ||
         key == ModuleSettings.KEY_HIDE_ALL_HOME_COMPONENTS_ENABLED ||

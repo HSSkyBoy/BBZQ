@@ -11,6 +11,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.NumberPicker
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import io.github.bbzq.ModuleSettings
@@ -18,6 +19,7 @@ import io.github.bbzq.R
 import io.github.bbzq.SettingsActivity
 import io.github.bbzq.SkipVideoAdMode
 import io.github.bbzq.SponsorBlockCategory
+import io.github.bbzq.feats.hook.comment.CommentAuthorRules
 import io.github.bbzq.localizedLabel
 import io.github.bbzq.localizedSummary
 import io.github.bbzq.ui.CdnPriorityListDialog
@@ -275,6 +277,45 @@ internal fun SettingsContentFactory.commentRows(): List<View> {
             commentKeywordFilterSwitch = it
         },
         createCommentKeywordRow(),
+        createSwitchRow(
+            context.getString(R.string.comment_author_filter_title),
+            context.getString(R.string.comment_author_filter_summary),
+            ModuleSettings.KEY_COMMENT_AUTHOR_FILTER_ENABLED,
+            false,
+            badges = restartBadges(),
+        ) {
+            commentAuthorFilterSwitch = it
+        },
+        createClickableInfoRow(
+            context.getString(R.string.comment_author_rules_title),
+            commentAuthorRulesSummaryText(),
+        ) {
+            showCommentAuthorRulesDialog()
+        }.also {
+            commentAuthorRulesRow = it
+            commentAuthorRulesSummary = (it as ViewGroup).getChildAt(1) as TextView
+        },
+        createSwitchRow(
+            context.getString(R.string.comment_bot_title),
+            context.getString(R.string.comment_bot_summary),
+            ModuleSettings.KEY_COMMENT_BOT_ENABLED,
+            false,
+            badges = restartBadges(),
+        ),
+        createSwitchRow(
+            context.getString(R.string.comment_call_bot_title),
+            context.getString(R.string.comment_call_bot_summary),
+            ModuleSettings.KEY_COMMENT_CALL_BOT_ENABLED,
+            false,
+            badges = restartBadges(),
+        ),
+        createSwitchRow(
+            context.getString(R.string.comment_ai_notice_title),
+            context.getString(R.string.comment_ai_notice_summary),
+            ModuleSettings.KEY_COMMENT_AI_NOTICE_ENABLED,
+            false,
+            badges = listOf(RowBadge.RESTART, RowBadge.EXPERIMENTAL),
+        ),
         createSwitchRow(
             context.getString(R.string.comment_min_level_switch_title),
             context.getString(R.string.comment_min_level_switch_summary),
@@ -577,6 +618,51 @@ private fun SettingsContentFactory.showCommentKeywordDialog() {
             refresh()
         }
         .show()
+}
+
+internal fun SettingsContentFactory.commentAuthorRulesSummaryText(): String {
+    val count = ModuleSettings.getCommentAuthorRulesText(prefs).lineSequence().count { it.isNotBlank() }
+    return if (count == 0) context.getString(R.string.comment_author_rules_empty)
+    else context.getString(R.string.comment_author_rules_summary, count)
+}
+
+private fun SettingsContentFactory.showCommentAuthorRulesDialog() {
+    val input = EditText(context).apply {
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        minLines = 4
+        maxLines = 8
+        gravity = Gravity.TOP or Gravity.START
+        setHint(R.string.comment_author_rules_hint)
+        setText(ModuleSettings.getCommentAuthorRulesText(prefs))
+    }
+    val content = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(10), dp(20), 0)
+        addView(TextView(context).apply {
+            setText(R.string.comment_author_rules_help)
+            setTextColor(summaryTextColor)
+        })
+        addView(input)
+    }
+    val dialog = AlertDialog.Builder(context)
+        .setTitle(R.string.comment_author_rules_title)
+        .setView(ScrollView(context).apply { addView(content) })
+        .setNegativeButton(R.string.dialog_cancel, null)
+        .setPositiveButton(R.string.dialog_save, null)
+        .show()
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val raw = input.text.toString()
+        val error = CommentAuthorRules.validationError(raw)
+        if (error != null) {
+            input.requestFocus()
+            input.error = error
+            return@setOnClickListener
+        }
+        prefs.edit().putString(ModuleSettings.KEY_COMMENT_AUTHOR_RULES, raw.trim()).apply()
+        refresh()
+        dialog.dismiss()
+    }
 }
 
 private fun SettingsContentFactory.createCommentMinLevelRow(): View {
