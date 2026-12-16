@@ -466,18 +466,32 @@ internal fun scanFullNumberFormat(
         .flatMap { type -> type.allMethods() }
         .filter { method -> method.isFullNumberFormatterMethod() }
         .toList()
-    // The KMP formatter (万/亿 threshold rules) backs newer screens; its core class is only
-    // reachable through the remote-config key it reads, so find it by that string.
-    val kmpCoreClass = bridge()?.let { currentBridge ->
-        runCatching {
+    // The KMP formatter (万/亿 threshold rules) backs newer screens. Older builds kept the rule
+    // key string on the core formatter class itself; 9.23.0 moved the rule key into
+    // NumberFormatRuleLoader$cachedRule$2 while NumberFormat_androidKt.formatNumber invokes the
+    // core formatter directly (kntr.base.localization.g).
+    val kmpCoreClasses = bridge()?.let { currentBridge ->
+        val byRuleKey = runCatching {
             currentBridge.findMethod(
                 FindMethod.create().matcher(MethodMatcher.create().usingStrings(KMP_NUMBER_FORMAT_RULE_KEY)),
             ).mapNotNull { runCatching { it.getMethodInstance(classLoader).declaringClass }.getOrNull() }
-                .distinctBy { it.name }
-                .singleOrNull()
-        }.getOrNull()
-    }
-    val kmpMethods = (formatterClasses + listOfNotNull(kmpCoreClass))
+                .filter { type -> type.declaredMethods.any { it.isKmpNumberFormatterMethod() } }
+        }.getOrDefault(emptyList())
+        val byFacadeInvoke = KMP_NUMBER_FORMAT_FACADE_NAMES.flatMap { facadeName ->
+            runCatching {
+                currentBridge.findMethod(
+                    FindMethod.create().searchPackages(KMP_NUMBER_FORMAT_PACKAGE).matcher(
+                        MethodMatcher.create().declaredClass(facadeName).name("formatNumber"),
+                    ),
+                ).flatMap { it.invokes }
+                    .filter { it.declaredClassName.startsWith("$KMP_NUMBER_FORMAT_PACKAGE.") }
+                    .mapNotNull { classLoader.loadClassOrNull(it.declaredClassName) }
+                    .filter { type -> type.declaredMethods.any { it.isKmpNumberFormatterMethod() } }
+            }.getOrDefault(emptyList())
+        }
+        (byRuleKey + byFacadeInvoke).distinctBy { it.name }
+    }.orEmpty()
+    val kmpMethods = (formatterClasses + kmpCoreClasses)
         .asSequence()
         .plus(KMP_NUMBER_FORMAT_FACADE_NAMES.mapNotNull { classLoader.loadClassOrNull(it) })
         .distinctBy { it.name }
@@ -511,7 +525,7 @@ internal fun scanFullNumberFormat(
     val symbols = FullNumberFormatSymbols(
         formatterMethods = methods.map(MethodDescriptor::of),
         evidence = "classes=${formatterClasses.size},legacy=${legacyMethods.size},kmp=${kmpMethods.size}," +
-            "kmpCore=${kmpCoreClass?.name ?: "missing"},heuristic=${heuristicMethods.size}",
+            "kmpCore=${kmpCoreClasses.joinToString("|") { it.name }.ifBlank { "missing" }},heuristic=${heuristicMethods.size}",
     )
     return SymbolScanResult.Found(
         symbols,
@@ -961,6 +975,8 @@ private val COMPACT_UNIT_STRINGS = listOf("万", "亿", "萬", "億")
 private const val MAX_HEURISTIC_NUMBER_METHODS = 120
 
 private const val KMP_NUMBER_FORMAT_RULE_KEY = "localization.number_format_rule"
+
+private const val KMP_NUMBER_FORMAT_PACKAGE = "kntr.base.localization"
 
 private val KMP_NUMBER_FORMAT_FACADE_NAMES = listOf("kntr.base.localization.NumberFormat_androidKt")
 

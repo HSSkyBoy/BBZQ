@@ -306,7 +306,7 @@ object BiliSymbolResolver {
             scanHomeTopBar(classLoader)
         }
         val homeFrame = scanOptionalHookPoint(HP_HOME_FRAME, hookPoints, scanErrors, log) {
-            val symbols = locateHomeFrameSymbols(classLoader)
+            val symbols = locateHomeFrameSymbols(classLoader, ::bridge)
             if (symbols == null) SymbolScanResult.Missing("new home frame model not verified")
             else SymbolScanResult.Found(symbols, "HomeTabData", symbols.evidence)
         }
@@ -335,7 +335,7 @@ object BiliSymbolResolver {
             scanSkipVideoAdProgress(classLoader)
         }
         val skipVideoAdAutoLike = scanHookPoint(HP_SKIP_VIDEO_AD_AUTO_LIKE, hookPoints, scanErrors, log) {
-            scanSkipVideoAdAutoLike(classLoader)
+            scanSkipVideoAdAutoLike(classLoader, ::bridge)
         }
         val chronosPromotion = scanHookPoint(HP_CHRONOS_PROMOTION, hookPoints, scanErrors, log) {
             scanChronosPromotion(classLoader, ::bridge)

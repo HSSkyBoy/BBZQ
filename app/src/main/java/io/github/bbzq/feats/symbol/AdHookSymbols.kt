@@ -411,6 +411,7 @@ data class RestoredSkipVideoAdProgressSymbols(
 data class SkipVideoAdAutoLikeSymbols(
     val detailLikeInflateMethod: MethodDescriptor?,
     val detailLikeStateOwnerClassName: String?,
+    val detailLikeIsLikedMethod: MethodDescriptor? = null,
     val storyWidgetClassNames: List<String>,
     val storyActionOwnerClassName: String?,
     val storyBindMethods: List<MethodDescriptor>,
@@ -420,6 +421,7 @@ data class SkipVideoAdAutoLikeSymbols(
     fun toJson(): JSONObject = JSONObject()
         .putOpt("detailLikeInflateMethod", detailLikeInflateMethod?.toJson())
         .putOpt("detailLikeStateOwnerClassName", detailLikeStateOwnerClassName)
+        .putOpt("detailLikeIsLikedMethod", detailLikeIsLikedMethod?.toJson())
         .put("storyWidgetClassNames", storyWidgetClassNames.toJsonArray())
         .putOpt("storyActionOwnerClassName", storyActionOwnerClassName)
         .put("storyBindMethods", storyBindMethods.toJsonArray { it.toJson() })
@@ -430,6 +432,7 @@ data class SkipVideoAdAutoLikeSymbols(
         return RestoredSkipVideoAdAutoLikeSymbols(
             detailLikeInflateMethod = detailLikeInflateMethod.restoreOptional(classLoader),
             detailLikeStateOwnerClass = detailLikeStateOwnerClassName?.let(classLoader::loadClassOrNull),
+            detailLikeIsLikedMethod = detailLikeIsLikedMethod.restoreOptional(classLoader),
             storyWidgetClasses = storyWidgetClassNames.mapNotNull(classLoader::loadClassOrNull)
                 .takeIf { it.size == storyWidgetClassNames.size } ?: return null,
             storyActionOwnerClass = storyActionOwnerClassName?.let(classLoader::loadClassOrNull),
@@ -442,6 +445,7 @@ data class SkipVideoAdAutoLikeSymbols(
         fun fromJson(obj: JSONObject): SkipVideoAdAutoLikeSymbols = SkipVideoAdAutoLikeSymbols(
             detailLikeInflateMethod = obj.optJSONObject("detailLikeInflateMethod")?.let(MethodDescriptor::fromJson),
             detailLikeStateOwnerClassName = obj.optString("detailLikeStateOwnerClassName").takeIf { it.isNotBlank() },
+            detailLikeIsLikedMethod = obj.optJSONObject("detailLikeIsLikedMethod")?.let(MethodDescriptor::fromJson),
             storyWidgetClassNames = obj.optJSONArray("storyWidgetClassNames").toStringList(),
             storyActionOwnerClassName = obj.optString("storyActionOwnerClassName").takeIf { it.isNotBlank() },
             storyBindMethods = obj.optJSONArray("storyBindMethods").toList { MethodDescriptor.fromJson(it) },
@@ -454,6 +458,7 @@ data class SkipVideoAdAutoLikeSymbols(
 data class RestoredSkipVideoAdAutoLikeSymbols(
     val detailLikeInflateMethod: Method?,
     val detailLikeStateOwnerClass: Class<*>?,
+    val detailLikeIsLikedMethod: Method?,
     val storyWidgetClasses: List<Class<*>>,
     val storyActionOwnerClass: Class<*>?,
     val storyBindMethods: List<Method>,
