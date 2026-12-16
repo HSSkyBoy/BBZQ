@@ -57,19 +57,22 @@ class SkipVideoAdMarkerDrawableWrapper(
 
         segments.forEach { segment ->
             val startMs = segment.segment.getOrNull(0)?.times(1000f) ?: return@forEach
-            val endMs = segment.segment.getOrNull(1)?.times(1000f) ?: return@forEach
-            if (endMs <= startMs) return@forEach
+            val isPoi = segment.actionType.equals(BilibiliSponsorBlock.ACTION_POI, ignoreCase = true)
+            val rawEndMs = segment.segment.getOrNull(1)?.times(1000f) ?: startMs
+            val endMs = if (isPoi) startMs else rawEndMs
+            if (!isPoi && endMs <= startMs) return@forEach
 
             val duration = durationMs.toFloat()
             val startRatio = (startMs / duration).coerceIn(0f, 1f)
             val endRatio = (endMs / duration).coerceIn(0f, 1f)
-            if (endRatio <= 0f || startRatio >= 1f) return@forEach
+            if (!isPoi && (endRatio <= 0f || startRatio >= 1f)) return@forEach
+            if (isPoi && (startRatio < 0f || startRatio > 1f)) return@forEach
 
             val rawStart = trackLeft + startRatio * availableWidth
-            val rawEnd = trackLeft + endRatio * availableWidth
+            val rawEnd = if (isPoi) rawStart else trackLeft + endRatio * availableWidth
             val left = rawStart.coerceIn(trackLeft, trackRight)
             val right = rawEnd.coerceIn(trackLeft, trackRight)
-            if (right <= left) return@forEach
+            if (!isPoi && right <= left) return@forEach
 
             val markerLeft: Float
             val markerRight: Float

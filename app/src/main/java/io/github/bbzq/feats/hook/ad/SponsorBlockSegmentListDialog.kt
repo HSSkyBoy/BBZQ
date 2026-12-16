@@ -18,6 +18,7 @@ import io.github.bbzq.R
 import io.github.bbzq.localizedLabel
 import io.github.bbzq.feats.BilibiliSponsorBlock
 import io.github.bbzq.feats.BilibiliSponsorBlock.VoteType
+import io.github.bbzq.feats.SponsorBlockServers
 
 /**
  * 空降助手面板：列出目前影片（含分 P）的全部片段，可投票、撤銷、改分類，並進入提交。
@@ -35,6 +36,7 @@ internal object SponsorBlockSegmentListDialog {
         }
         val identity = snapshot.identity
         val userId = ModuleSettings.resolveSponsorBlockUserId(prefs, activity.applicationContext)
+        SponsorBlockServers.initialize(prefs, activity.applicationContext, log)
 
         val list = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -47,6 +49,7 @@ internal object SponsorBlockSegmentListDialog {
             .setPositiveButton(res.getString(R.string.sb_list_submit)) { _, _ -> SponsorBlockSubmitDialog.show(activity, res, prefs, log) }
             .create()
 
+        lateinit var reload: (Boolean) -> Unit
         fun render(segments: List<BilibiliSponsorBlock.Segment>?, error: String?) {
             list.removeAllViews()
             if (ModuleSettings.checkSponsorBlockUserId(userId) == ModuleSettings.SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM) {
@@ -56,47 +59,58 @@ internal object SponsorBlockSegmentListDialog {
                 segments == null && error == null -> list.addView(note(activity, res.getString(R.string.sb_list_loading)))
                 error != null -> list.addView(note(activity, res.getString(R.string.sb_list_failed, error)))
                 segments.isNullOrEmpty() -> list.addView(note(activity, res.getString(R.string.sb_list_empty)))
-                else -> segments.orEmpty().forEach { list.addView(segmentRow(activity, res, it, userId, log)) }
+                else -> segments.orEmpty().forEach {
+                    list.addView(segmentRow(activity, res, prefs, identity, it, userId, log) {
+                        reload(true)
+                    })
+                }
             }
         }
 
-        render(null, null)
+        reload = { ignoreCache ->
+            render(null, null)
+            Thread({
+                val result = runCatching { BilibiliSponsorBlock.fetchVideoSegments(identity.bvid, ignoreCache = ignoreCache) }
+                mainHandler.post {
+                    if (!dialog.isShowing) return@post
+                    result.fold(
+                        onSuccess = { fetch ->
+                            when (fetch.status) {
+                                BilibiliSponsorBlock.FetchStatus.FAILED -> render(null, res.getString(R.string.sb_list_unreachable))
+                                else -> render(
+                                    fetch.segments
+                                        .filter { it.cid.isBlank() || it.cid == identity.cid }
+                                        .sortedBy { it.start },
+                                    null,
+                                )
+                            }
+                        },
+                        onFailure = { render(null, it.message ?: it.javaClass.simpleName) },
+                    )
+                }
+            }, "bbzq-sb-list").start()
+        }
+
         dialog.show()
-        Thread({
-            val result = runCatching { BilibiliSponsorBlock.fetchVideoSegments(identity.bvid) }
-            mainHandler.post {
-                if (!dialog.isShowing) return@post
-                result.fold(
-                    onSuccess = { fetch ->
-                        when (fetch.status) {
-                            BilibiliSponsorBlock.FetchStatus.FAILED -> render(null, res.getString(R.string.sb_list_unreachable))
-                            else -> render(
-                                fetch.segments
-                                    .filter { it.cid.isBlank() || it.cid == identity.cid }
-                                    .sortedBy { it.start },
-                                null,
-                            )
-                        }
-                    },
-                    onFailure = { render(null, it.message ?: it.javaClass.simpleName) },
-                )
-            }
-        }, "bbzq-sb-list").start()
+        reload(false)
     }
 
     private fun segmentRow(
         context: Activity,
         res: Context,
+        prefs: SharedPreferences,
+        identity: SkipVideoAdState.VideoIdentity,
         segment: BilibiliSponsorBlock.Segment,
         userId: String,
         log: (String, Throwable?) -> Unit,
+        onMutated: () -> Unit,
     ) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, dp(context, 10), 0, dp(context, 10))
-        val category = ModuleSettings.skipVideoAdCategories.firstOrNull { it.key == segment.category }
+        val category = ModuleSettings.sponsorBlockCategoryFor(segment.category)
         addView(TextView(context).apply {
             text = buildString {
-                append(category?.localizedLabel(res) ?: segment.category)
+                append(ModuleSettings.sponsorBlockCategoryLabel(res, segment.category))
                 append(" · ").append(actionLabel(res, segment.actionType))
                 if (segment.locked == 1) append(" · ").append(res.getString(R.string.sb_list_locked))
             }
@@ -110,10 +124,10 @@ internal object SponsorBlockSegmentListDialog {
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.START
-            addView(actionButton(context, "👍") { vote(context, res, segment, userId, VoteType.UPVOTE, null, log) })
-            addView(actionButton(context, "👎") { vote(context, res, segment, userId, VoteType.DOWNVOTE, null, log) })
-            addView(actionButton(context, res.getString(R.string.sb_vote_undo)) { vote(context, res, segment, userId, VoteType.UNDO, null, log) })
-            addView(actionButton(context, res.getString(R.string.sb_vote_change_category)) { chooseCategory(context, res, segment, userId, log) })
+            addView(actionButton(context, "👍") { vote(context, res, prefs, identity, segment, userId, VoteType.UPVOTE, null, log, onMutated) })
+            addView(actionButton(context, "👎") { vote(context, res, prefs, identity, segment, userId, VoteType.DOWNVOTE, null, log, onMutated) })
+            addView(actionButton(context, res.getString(R.string.sb_vote_undo)) { vote(context, res, prefs, identity, segment, userId, VoteType.UNDO, null, log, onMutated) })
+            addView(actionButton(context, res.getString(R.string.sb_vote_change_category)) { chooseCategory(context, res, prefs, identity, segment, userId, log, onMutated) })
         })
     }
 
@@ -121,12 +135,15 @@ internal object SponsorBlockSegmentListDialog {
     private fun chooseCategory(
         context: Activity,
         res: Context,
+        prefs: SharedPreferences,
+        identity: SkipVideoAdState.VideoIdentity,
         segment: BilibiliSponsorBlock.Segment,
         userId: String,
         log: (String, Throwable?) -> Unit,
+        onMutated: () -> Unit,
     ) {
         val candidates = ModuleSettings.skipVideoAdCategories.filter {
-            it.key != segment.category && segment.actionType in it.actions
+            it.key != segment.category && it.key != "aigc" && segment.actionType in it.actions
         }
         if (candidates.isEmpty()) {
             Toast.makeText(context, res.getString(R.string.sb_no_other_category), Toast.LENGTH_SHORT).show()
@@ -135,7 +152,7 @@ internal object SponsorBlockSegmentListDialog {
         AlertDialog.Builder(context)
             .setTitle(res.getString(R.string.sb_choose_new_category))
             .setItems(candidates.map { it.localizedLabel(res) }.toTypedArray()) { _, which ->
-                vote(context, res, segment, userId, null, candidates[which].key, log)
+                vote(context, res, prefs, identity, segment, userId, null, candidates[which].key, log, onMutated)
             }
             .setNegativeButton(res.getString(R.string.dialog_cancel), null)
             .show()
@@ -144,11 +161,14 @@ internal object SponsorBlockSegmentListDialog {
     private fun vote(
         context: Activity,
         res: Context,
+        prefs: SharedPreferences,
+        identity: SkipVideoAdState.VideoIdentity,
         segment: BilibiliSponsorBlock.Segment,
         userId: String,
         type: VoteType?,
         category: String?,
         log: (String, Throwable?) -> Unit,
+        onMutated: () -> Unit,
     ) {
         if (segment.uuid.isBlank()) return
         if (ModuleSettings.checkSponsorBlockUserId(userId) == ModuleSettings.SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM) {
@@ -157,9 +177,16 @@ internal object SponsorBlockSegmentListDialog {
         }
         val appContext = context.applicationContext
         Thread({
-            val result = runCatching { BilibiliSponsorBlock.vote(segment.uuid, userId, type, category) }
+            val result = runCatching { BilibiliSponsorBlock.vote(segment.uuid, userId, type, category, bvid = identity.bvid) }
                 .getOrElse { BilibiliSponsorBlock.SubmitResult(false, null, null, it.message ?: it.javaClass.simpleName) }
             log("SponsorBlock vote ${segment.uuid} type=$type category=$category -> ${result.httpStatusCode} ${result.message}", null)
+            if (result.success) {
+                SkipVideoAdState.refreshSegmentsForVideo(
+                    identity = identity,
+                    enabledCategories = ModuleSettings.getSkipVideoAdCache(prefs).enabledCategories,
+                    log = log,
+                )
+            }
             mainHandler.post {
                 val message = when {
                     result.success -> res.getString(if (category != null) R.string.sb_vote_category_done else R.string.sb_vote_done)
@@ -171,6 +198,7 @@ internal object SponsorBlockSegmentListDialog {
                     )
                 }
                 Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+                if (result.success) onMutated()
             }
         }, "bbzq-sb-vote").start()
     }

@@ -196,6 +196,8 @@ class SettingsContentFactory(
 
     internal lateinit var skipVideoAdAutoLikeSwitch: Switch
 
+    internal lateinit var sponsorBlockServerSummary: TextView
+
     internal lateinit var blockedCountView: TextView
 
     internal lateinit var customMineComponentHideSwitch: Switch
@@ -808,6 +810,9 @@ class SettingsContentFactory(
         }
         if (::skipVideoAdAutoLikeSwitch.isInitialized) {
             skipVideoAdAutoLikeSwitch.isChecked = skipVideoAdAutoLikeEnabled
+        }
+        if (::sponsorBlockServerSummary.isInitialized) {
+            sponsorBlockServerSummary.text = sponsorBlockServerSummaryText()
         }
         if (::symbolScanStatusSummary.isInitialized) {
             symbolScanStatusSummary.text = symbolScanSummary()

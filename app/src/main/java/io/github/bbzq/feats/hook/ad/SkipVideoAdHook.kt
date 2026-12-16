@@ -21,6 +21,7 @@ import io.github.bbzq.feats.BaseRoamingHook
 import io.github.bbzq.feats.BilibiliSponsorBlock
 import io.github.bbzq.feats.MethodHookParam
 import io.github.bbzq.feats.RoamingEnv
+import io.github.bbzq.feats.SponsorBlockServers
 import io.github.bbzq.feats.allMethods
 import io.github.bbzq.feats.callMethod
 import io.github.bbzq.feats.hookAfter
@@ -43,6 +44,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private val pendingAutoLikeVideos = ConcurrentHashMap.newKeySet<String>()
     private val pendingMarkerDetections = ConcurrentHashMap<String, PendingMarkerDetection>()
     private val completedMarkerDetections = ConcurrentHashMap.newKeySet<String>()
+    private val triggeredPoiByVideo = ConcurrentHashMap<String, MutableSet<String>>()
 
     private var waitTime = CHECK_INTERVAL_MS
     private var playerCoreServiceRef: WeakReference<Any>? = null
@@ -67,6 +69,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
     override fun startHook() {
         val config = ModuleSettings.refreshSkipVideoAdCache(prefs)
         if (!config.enabled) return
+        SponsorBlockServers.initialize(prefs, env.hostContext, ::log)
         if (config.autoLikeEnabled) {
             SkipVideoAdAutoLike.install(env)
         }
@@ -205,9 +208,12 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (resetMarkers || !samePlaybackIdentity) {
             SkipVideoAdState.resetProgressForVideo(identity.key)
             clearMarkerDetectionFor(identity.key)
+            triggeredPoiByVideo.remove(identity.key)
         }
         if (!samePlaybackIdentity) {
-            SkipVideoAdState.resetProgressForVideo(SkipVideoAdState.playbackIdentityKey(previousKey))
+            val prevVideoKey = SkipVideoAdState.playbackIdentityKey(previousKey)
+            SkipVideoAdState.resetProgressForVideo(prevVideoKey)
+            triggeredPoiByVideo.remove(prevVideoKey)
         }
         if (identity.bvid == bvid && identity.cid == cid) {
             SkipVideoAdState.activateVideo(identity)
@@ -507,7 +513,9 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         playbackKey = key
         duration = -1L
         if (!isSamePlaybackIdentity(previousKey, key)) {
-            clearMarkerDetectionFor(SkipVideoAdState.playbackIdentityKey(previousKey))
+            val prevVideoKey = SkipVideoAdState.playbackIdentityKey(previousKey)
+            clearMarkerDetectionFor(prevVideoKey)
+            triggeredPoiByVideo.remove(prevVideoKey)
             lastSeekTime = 0L
             waitTime = CHECK_INTERVAL_MS
         }
@@ -533,32 +541,83 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (!SkipVideoAdState.hasDrawnSegments(state.key)) return false
         val videoDuration = state.durationMs.takeIf { it > 0L } ?: duration
         if (videoDuration > 0 && position > videoDuration) return false
+        val playbackIdentityKey = SkipVideoAdState.playbackIdentityKey(state.key)
+
+        // 1. 檢查精彩片段 / 高光（poi）：每個影片每個高光點最多觸發一次，獨立於區間合併。
+        val triggeredPoi = triggeredPoiByVideo.computeIfAbsent(playbackIdentityKey) { ConcurrentHashMap.newKeySet() }
+        val poiAction = SponsorBlockSkipPlanner.findPendingPoiHighlight(
+            segments = state.segments,
+            positionMs = position,
+            videoDurationMs = videoDuration,
+            modes = config.modes,
+            triggeredIds = triggeredPoi,
+            isDownvoted = BilibiliSponsorBlock::isLocallyDownvoted,
+        )
+        if (poiAction != null) {
+            val poiId = SponsorBlockSkipPlanner.segmentIdentity(poiAction.segment)
+            when (poiAction.mode) {
+                SkipVideoAdMode.AUTO_SKIP -> {
+                    if (triggeredPoi.add(poiId)) {
+                        return seekPlayerTo(poiAction.targetMs, poiAction.segment, state.key, controller).also { jumped ->
+                            if (jumped) {
+                                requestAutoLikeAfterSkip(playbackIdentityKey)
+                                reportSegmentViewed(poiAction.segment)
+                            }
+                        }
+                    }
+                }
+                SkipVideoAdMode.MANUAL_SKIP -> {
+                    if (triggeredPoi.add(poiId)) {
+                        showManualSkipPrompt(poiAction.targetMs, poiAction.segment, controller, state.key)
+                    }
+                }
+                SkipVideoAdMode.SHOW_IN_BAR,
+                SkipVideoAdMode.IGNORE -> Unit
+            }
+        }
+
+        // 2. 篩選有效的區間片段（排除已倒讚、時長過短或影片總長不符的片段）。
+        val eligibleAutoSkip = state.segments.filter { segment ->
+            if (!BilibiliSponsorBlock.isSkippableSegment(segment)) return@filter false
+            if (BilibiliSponsorBlock.isLocallyDownvoted(segment.uuid)) return@filter false
+            val modeKey = ModuleSettings.sponsorBlockCategoryRecordKey(segment.category)
+            if ((config.modes[modeKey] ?: SkipVideoAdMode.IGNORE) != SkipVideoAdMode.AUTO_SKIP) return@filter false
+            val minDuration = ModuleSettings.sponsorBlockCategoryFor(segment.category)?.minimumSkipDurationSec ?: 0.0
+            SponsorBlockSkipPlanner.meetsMinimumDuration(segment, minDuration) &&
+                SponsorBlockSkipPlanner.isDurationCompatible(segment, videoDuration, DURATION_MISMATCH_TOLERANCE_MS)
+        }
 
         state.segments.forEach { segment ->
-            val mode = config.modes[segment.category] ?: SkipVideoAdMode.IGNORE
+            if (!BilibiliSponsorBlock.isSkippableSegment(segment)) return@forEach
+            if (BilibiliSponsorBlock.isLocallyDownvoted(segment.uuid)) return@forEach
+            val modeKey = ModuleSettings.sponsorBlockCategoryRecordKey(segment.category)
+            val mode = config.modes[modeKey] ?: SkipVideoAdMode.IGNORE
             if (mode == SkipVideoAdMode.IGNORE) return@forEach
             val start = (segment.segment[0] * 1000).toLong()
             val end = (segment.segment[1] * 1000).toLong()
             if (end <= start) return@forEach
+            val minDuration = ModuleSettings.sponsorBlockCategoryFor(segment.category)?.minimumSkipDurationSec ?: 0.0
+            if (!SponsorBlockSkipPlanner.meetsMinimumDuration(segment, minDuration)) return@forEach
             // 片段提交時記錄的影片時長與目前不符（重新上傳、剪輯），時間軸已對不上，不跳。
-            if (segment.videoDuration > 0 && videoDuration > 0 &&
-                kotlin.math.abs(segment.videoDuration * 1000L - videoDuration) > DURATION_MISMATCH_TOLERANCE_MS
-            ) return@forEach
+            if (!SponsorBlockSkipPlanner.isDurationCompatible(segment, videoDuration, DURATION_MISMATCH_TOLERANCE_MS)) {
+                return@forEach
+            }
 
-            val playbackKey = SkipVideoAdState.playbackIdentityKey(state.key)
-            val seekTarget = skipTargetAfter(end, videoDuration)
             when (mode) {
                 SkipVideoAdMode.AUTO_SKIP -> {
                     if (!matchesSegmentScope(position, start, end, scope)) return@forEach
-                    return seekPlayerTo(seekTarget, segment, state.key, controller).also { skipped ->
+                    val merged = SponsorBlockSkipPlanner.mergeAutoSkipChain(segment, eligibleAutoSkip)
+                    val seekTarget = skipTargetAfter(merged.endMs, videoDuration)
+                    return seekPlayerTo(seekTarget, merged.primary, state.key, controller).also { skipped ->
                         if (skipped) {
-                            requestAutoLikeAfterSkip(playbackKey)
-                            reportSegmentViewed(segment)
+                            requestAutoLikeAfterSkip(playbackIdentityKey)
+                            merged.members.forEach(::reportSegmentViewed)
                         }
                     }
                 }
                 SkipVideoAdMode.MANUAL_SKIP -> {
                     if (!matchesSegmentScope(position, start, end, scope)) return@forEach
+                    val seekTarget = skipTargetAfter(end, videoDuration)
                     showManualSkipPrompt(seekTarget, segment, controller, state.key)
                 }
                 SkipVideoAdMode.SHOW_IN_BAR,
@@ -812,7 +871,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
             }
 
             val actionView = TextView(activity).apply {
-                text = "跳过"
+                text = if (segment.actionType.equals(BilibiliSponsorBlock.ACTION_POI, ignoreCase = true)) "空降" else "跳过"
                 textSize = 13f
                 gravity = Gravity.CENTER
                 minWidth = dp(54)
@@ -992,22 +1051,35 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }.toTypedArray()
 
     private fun skipToastMessage(segment: BilibiliSponsorBlock.Segment): String =
-        "已跳过${categoryLabel(segment)}"
+        if (segment.actionType.equals(BilibiliSponsorBlock.ACTION_POI, ignoreCase = true)) {
+            "已空降至${categoryLabel(segment)}"
+        } else {
+            "已跳过${categoryLabel(segment)}"
+        }
 
     private fun manualSkipToastMessage(segment: BilibiliSponsorBlock.Segment): String =
-        "检测到${categoryLabel(segment)}片段"
+        if (segment.actionType.equals(BilibiliSponsorBlock.ACTION_POI, ignoreCase = true)) {
+            "发现${categoryLabel(segment)}"
+        } else {
+            "检测到${categoryLabel(segment)}片段"
+        }
 
     private fun manualPromptTitle(segment: BilibiliSponsorBlock.Segment): String =
-        "检测到${categoryLabel(segment)}片段"
+        if (segment.actionType.equals(BilibiliSponsorBlock.ACTION_POI, ignoreCase = true)) {
+            "跳至${categoryLabel(segment)}"
+        } else {
+            "检测到${categoryLabel(segment)}片段"
+        }
 
     private fun manualPromptTimeRange(segment: BilibiliSponsorBlock.Segment): String =
-        "${formatSeconds(segment.segment[0])} - ${formatSeconds(segment.segment[1])}"
+        if (segment.actionType.equals(BilibiliSponsorBlock.ACTION_POI, ignoreCase = true)) {
+            formatSeconds(segment.segment[0])
+        } else {
+            "${formatSeconds(segment.segment[0])} - ${formatSeconds(segment.segment[1])}"
+        }
 
     private fun categoryLabel(segment: BilibiliSponsorBlock.Segment): String =
-        ModuleSettings.skipVideoAdCategories
-            .firstOrNull { it.key == segment.category }
-            ?.label
-            ?: segment.category
+        ModuleSettings.sponsorBlockCategoryFor(segment.category)?.label ?: segment.category
 
     private fun formatSeconds(value: Float): String = String.format(Locale.US, "%.1fs", value)
 

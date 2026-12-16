@@ -21,6 +21,11 @@ object ModuleSettings {
     const val KEY_SPONSOR_BLOCK_REPORT_VIEWS = "sponsor_block_report_views"
     /** 空降助手私人 ID：只存在模組設定，刻意不納入設定匯出。 */
     const val KEY_SPONSOR_BLOCK_PRIVATE_USER_ID = "sponsor_block_private_user_id"
+    const val KEY_SPONSOR_BLOCK_SERVER_SOURCE_URL = "sponsor_block_server_source_url"
+    const val KEY_SPONSOR_BLOCK_PRIMARY_SERVER = "sponsor_block_primary_server"
+    /** 從 nkbe.top 或使用者匯入快取的伺服器目錄 JSON，不納入設定匯出。 */
+    const val KEY_SPONSOR_BLOCK_SERVER_CATALOG = "sponsor_block_server_catalog"
+    const val KEY_SPONSOR_BLOCK_SERVER_CATALOG_UPDATED_AT = "sponsor_block_server_catalog_updated_at"
     const val KEY_SKIP_VIDEO_AD_CATEGORIES = "skip_video_ad_categories"
     const val KEY_SKIP_VIDEO_AD_MODE_PREFIX = "skip_video_ad_mode_"
     const val KEY_SKIP_VIDEO_AD_SETTINGS_VISIBLE = "skip_video_ad_settings_visible"
@@ -242,6 +247,7 @@ object ModuleSettings {
         "poi_highlight" to SkipVideoAdMode.MANUAL_SKIP,
         "filler" to SkipVideoAdMode.SHOW_IN_BAR,
         "exclusive_access" to SkipVideoAdMode.SHOW_IN_BAR,
+        "aigc" to SkipVideoAdMode.SHOW_IN_BAR,
     )
 
     val storyVideoAdTags = listOf(
@@ -263,6 +269,7 @@ object ModuleSettings {
         SponsorBlockCategory("padding", "填充 / 前黑后黑", "视频开头或结尾的黑屏、静止画面等无内容部分。", 0xFF7F7F7F.toInt(), 0xFF4D4D4D.toInt(), actions = listOf("skip")),
         SponsorBlockCategory("jumpscare", "惊吓片段", "突然的巨响、跳吓画面等容易引起不适的片段。服务端标记为静音，BBZQ 直接跳过。", 0xFFD32F2F.toInt(), 0xFF7F1D1D.toInt(), actions = listOf("mute")),
         SponsorBlockCategory("exclusive_access", "独家访问 / 抢先体验", "用于整段视频标签，例如仅限会员或抢先看的内容。", 0xFF008A5C.toInt(), 0xFF00543A.toInt(), actions = listOf("full")),
+        SponsorBlockCategory("aigc", "AIGC / AI 生成内容", "用于整段视频标签，标记 AI 配音、AI 文案、AI 画面或全 AI 生成内容。", 0xFF00A8E8.toInt(), 0xFF006D99.toInt(), actions = listOf("full")),
     )
 
     @Volatile
@@ -543,6 +550,12 @@ object ModuleSettings {
         add(ExportableConfigSpec(KEY_VIDEO_DETAIL_RELATE_TITLE_KEYWORDS, ExportableValueType.STRING) { prefs ->
             getVideoDetailRelateTitleKeywordsText(prefs)
         })
+        add(ExportableConfigSpec(KEY_SPONSOR_BLOCK_SERVER_SOURCE_URL, ExportableValueType.STRING) { prefs ->
+            getSponsorBlockServerSourceUrl(prefs)
+        })
+        add(ExportableConfigSpec(KEY_SPONSOR_BLOCK_PRIMARY_SERVER, ExportableValueType.STRING) { prefs ->
+            getSponsorBlockPrimaryServer(prefs)
+        })
         skipVideoAdCategories.forEach { category ->
             add(ExportableConfigSpec("$KEY_SKIP_VIDEO_AD_MODE_PREFIX${category.key}", ExportableValueType.INT) { prefs ->
                 prefs.getInt(
@@ -698,6 +711,58 @@ object ModuleSettings {
 
     fun isSponsorBlockReportViewsEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_SPONSOR_BLOCK_REPORT_VIEWS, true)
+
+    fun getSponsorBlockServerSourceUrl(prefs: SharedPreferences): String =
+        io.github.bbzq.feats.SponsorBlockServerCatalog.isServerConfigUrl(
+            prefs.getString(KEY_SPONSOR_BLOCK_SERVER_SOURCE_URL, null),
+        ) ?: io.github.bbzq.feats.SponsorBlockServerCatalog.COMMUNITY_SERVER_CONFIG_URL
+
+    fun getSponsorBlockPrimaryServer(prefs: SharedPreferences): String =
+        io.github.bbzq.feats.SponsorBlockServerCatalog.normalizeServerAddress(
+            prefs.getString(KEY_SPONSOR_BLOCK_PRIMARY_SERVER, null),
+        ).orEmpty()
+
+    fun getSponsorBlockServerCatalogJson(prefs: SharedPreferences): String =
+        prefs.getString(KEY_SPONSOR_BLOCK_SERVER_CATALOG, null).orEmpty()
+
+    fun getSponsorBlockServerCatalogUpdatedAt(prefs: SharedPreferences): Long =
+        prefs.getLong(KEY_SPONSOR_BLOCK_SERVER_CATALOG_UPDATED_AT, 0L)
+
+    /** 類別組鍵映射（如 `aigc_voiceover` / 舊名 `aicg_voiceover` -> `aigc`），對齊 `BilibiliSponsorBlock/plugin`。 */
+    fun sponsorBlockCategoryRecordKey(category: String): String {
+        val normalized = category.trim()
+        if (normalized.startsWith("aigc_") || normalized == "aigc" ||
+            normalized.startsWith("aicg_") || normalized == "aicg"
+        ) {
+            return "aigc"
+        }
+        return normalized
+    }
+
+    fun sponsorBlockCategoryFor(category: String): SponsorBlockCategory? {
+        val direct = skipVideoAdCategories.firstOrNull { it.key == category }
+        if (direct != null) return direct
+        val recordKey = sponsorBlockCategoryRecordKey(category)
+        return skipVideoAdCategories.firstOrNull { it.key == recordKey }
+    }
+
+    fun sponsorBlockCategoryLabel(context: Context?, category: String): String {
+        val normalized = category.replaceFirst(Regex("^aicg(?=_|$)"), "aigc")
+        val subSuffix = when (normalized) {
+            "aigc_voiceover" -> "sb_cat_aigc_voiceover"
+            "aigc_script" -> "sb_cat_aigc_script"
+            "aigc_video" -> "sb_cat_aigc_video"
+            "aigc_overall" -> "sb_cat_aigc_overall"
+            else -> null
+        }
+        if (subSuffix != null && context != null) {
+            runCatching {
+                val id = context.resources.getIdentifier(subSuffix, "string", BuildConfig.APPLICATION_ID)
+                if (id != 0) context.resources.getString(id) else null
+            }.getOrNull()?.let { return it }
+        }
+        return sponsorBlockCategoryFor(normalized)?.localizedLabel(context) ?: normalized
+    }
 
     /** 私人 ID 的檢查結果。 */
     enum class SponsorBlockUserIdCheck {

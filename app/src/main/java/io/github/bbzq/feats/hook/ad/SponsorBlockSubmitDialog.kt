@@ -56,8 +56,9 @@ internal object SponsorBlockSubmitDialog {
             category.actions.filter { it != BilibiliSponsorBlock.ACTION_MUTE }
         }
 
+    /** `aigc` 在服務端屬分類組（需具體子類 `aigc_*`），提交清單不直接送組鍵。 */
     private val submittableCategories: List<SponsorBlockCategory>
-        get() = ModuleSettings.skipVideoAdCategories.filter { submittableActions(it).isNotEmpty() }
+        get() = ModuleSettings.skipVideoAdCategories.filter { it.key != "aigc" && submittableActions(it).isNotEmpty() }
 
     /** [res] 為可解析模組資源的 Context（宿主內為 moduleContext），用於三語文字。 */
     fun show(activity: Activity, res: Context, prefs: SharedPreferences, log: (String, Throwable?) -> Unit) {
@@ -138,7 +139,7 @@ internal object SponsorBlockSubmitDialog {
                 }
                 val send = {
                     button.isEnabled = false
-                    submitAsync(activity, res, identity, durationSec ?: 0.0, userId, segments, log) { success ->
+                    submitAsync(activity, res, prefs, identity, durationSec ?: 0.0, userId, segments, log) { success ->
                         if (success) {
                             drafts.remove(identity.key)
                             dialog.dismiss()
@@ -307,6 +308,7 @@ internal object SponsorBlockSubmitDialog {
     private fun submitAsync(
         activity: Activity,
         res: Context,
+        prefs: SharedPreferences,
         identity: SkipVideoAdState.VideoIdentity,
         durationSec: Double,
         userId: String,
@@ -323,6 +325,13 @@ internal object SponsorBlockSubmitDialog {
                 BilibiliSponsorBlock.SubmitResult(false, null, null, error.message ?: error.javaClass.simpleName)
             }
             log("SponsorBlock submit ${identity.bvid} cid=${identity.cid} n=${segments.size} -> ${result.httpStatusCode} ${result.message}", null)
+            if (result.success) {
+                SkipVideoAdState.refreshSegmentsForVideo(
+                    identity = identity,
+                    enabledCategories = ModuleSettings.getSkipVideoAdCache(prefs).enabledCategories,
+                    log = log,
+                )
+            }
             mainHandler.post {
                 val message = if (result.success) {
                     res.getString(R.string.sb_submit_success)

@@ -187,10 +187,16 @@ internal fun SettingsContentFactory.skipVideoAdCreditRows(): List<View> {
             openUrl(SPONSOR_BLOCK_CHANNEL_URL)
         },
         createClickableInfoRow(
+            context.getString(R.string.sb_server_source_entry_title),
+            context.getString(R.string.sb_server_source_entry_summary),
+        ) {
+            openUrl(io.github.bbzq.feats.SponsorBlockServerCatalog.COMMUNITY_SERVER_CONFIG_URL)
+        },
+        createClickableInfoRow(
             context.getString(R.string.credits_title),
             context.getString(R.string.credits_summary),
         ) {
-            openUrl("https://github.com/hanydd/BilibiliSponsorBlock")
+            openUrl("https://github.com/BilibiliSponsorBlock/plugin")
         },
         createClickableInfoRow(
             context.getString(R.string.api_docs_title),

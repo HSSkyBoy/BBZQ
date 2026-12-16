@@ -8,6 +8,7 @@ import io.github.bbzq.R
 import io.github.bbzq.SkipVideoAdMode
 import io.github.bbzq.feats.BaseRoamingHook
 import io.github.bbzq.feats.BilibiliSponsorBlock
+import io.github.bbzq.feats.SponsorBlockServers
 import io.github.bbzq.feats.RoamingEnv
 import io.github.bbzq.feats.allFields
 import io.github.bbzq.feats.allMethods
@@ -48,6 +49,7 @@ class SkipVideoAdProgressHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (env.processName != env.packageName) return
         ModuleSettings.refreshSkipVideoAdCache(prefs)
         if (!ModuleSettings.isSkipVideoAdEnabledCached(prefs)) return
+        SponsorBlockServers.initialize(prefs, env.hostContext, ::log)
         val symbols = env.symbols?.skipVideoAdProgress?.restore(classLoader)
         if (symbols == null) {
             log("startHook: SkipVideoAdProgress skipped because symbols are unavailable")
@@ -158,7 +160,9 @@ class SkipVideoAdProgressHook(env: RoamingEnv) : BaseRoamingHook(env) {
                             cachedSegmentsPair
                         } else {
                             val filtered = stateSegments.filter { segment ->
-                                (currentConfig.modes[segment.category] ?: SkipVideoAdMode.IGNORE) != SkipVideoAdMode.IGNORE
+                                if (BilibiliSponsorBlock.isLocallyDownvoted(segment.uuid)) return@filter false
+                                val key = ModuleSettings.sponsorBlockCategoryRecordKey(segment.category)
+                                (currentConfig.modes[key] ?: SkipVideoAdMode.IGNORE) != SkipVideoAdMode.IGNORE
                             }
                             val pair = Pair(durationMs, filtered)
                             lastSegmentsRef = stateSegments
@@ -648,10 +652,7 @@ class SkipVideoAdProgressHook(env: RoamingEnv) : BaseRoamingHook(env) {
         isPlayerSeekView(view) || isStorySeekBar(view) || isInlineProgressView(view)
 
     private fun colorFor(category: String): Int =
-        ModuleSettings.skipVideoAdCategories
-            .firstOrNull { it.key == category }
-            ?.color
-            ?: 0xFFFB7299.toInt()
+        ModuleSettings.sponsorBlockCategoryFor(category)?.color ?: 0xFFFB7299.toInt()
 
     private fun Class<*>.isNumericType(): Boolean =
         this == Int::class.javaPrimitiveType ||

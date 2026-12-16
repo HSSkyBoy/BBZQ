@@ -315,6 +315,36 @@ object SkipVideoAdState {
         removeRequestStateForVideo(videoKey)
     }
 
+    fun refreshSegmentsForVideo(
+        identity: VideoIdentity,
+        enabledCategories: Set<String>,
+        log: (String, Throwable?) -> Unit,
+    ) {
+        BilibiliSponsorBlock.invalidateCacheForVideo(identity.bvid)
+        if (enabledCategories.isEmpty()) return
+        Thread({
+            runCatching {
+                val result = BilibiliSponsorBlock(identity.bvid, identity.cid, enabledCategories).getSegments(ignoreCache = true)
+                if (result.status != BilibiliSponsorBlock.FetchStatus.FAILED) {
+                    updateState(identity.key, durationMs = null, segments = result.segments)
+                    markerStates.keys
+                        .filter { playbackIdentityKey(it) == identity.key }
+                        .forEach { sessionKey ->
+                            updateState(sessionKey, durationMs = null, segments = result.segments)
+                            invalidateViewsForKey(sessionKey)
+                        }
+                    invalidateViewsForKey(identity.key)
+                    log("SkipVideoAd refreshed ${result.segments.size} segment(s) for ${identity.key}", null)
+                }
+            }.onFailure { error ->
+                log("SkipVideoAd refresh failed for ${identity.key}", error)
+            }
+        }, "BBZQ-SkipVideoAdRefresh").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
     fun observeMarkerDrawn(observer: (MarkerDrawEvent) -> Unit) {
         markerDrawObservers.add(observer)
     }

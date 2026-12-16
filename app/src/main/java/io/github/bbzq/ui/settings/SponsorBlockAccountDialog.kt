@@ -16,6 +16,7 @@ import io.github.bbzq.ModuleSettings
 import io.github.bbzq.ModuleSettings.SponsorBlockUserIdCheck
 import io.github.bbzq.R
 import io.github.bbzq.feats.BilibiliSponsorBlock
+import io.github.bbzq.feats.SponsorBlockServers
 import java.util.Locale
 
 /**
@@ -25,6 +26,7 @@ import java.util.Locale
  * 少於 4 字元或含空白一律拒絕；少於 30 字元（服務端預設 minUserIDLength）提示提交會被拒、投票不計。
  */
 internal fun SettingsContentFactory.showSponsorBlockAccountDialog() {
+    SponsorBlockServers.initialize(prefs, context)
     val mainHandler = Handler(Looper.getMainLooper())
     val privateId = ModuleSettings.getOrCreateSponsorBlockUserId(prefs)
 
@@ -68,7 +70,7 @@ internal fun SettingsContentFactory.showSponsorBlockAccountDialog() {
 
     Thread({
         val publicId = BilibiliSponsorBlock.publicUserId(privateId)
-        val info = BilibiliSponsorBlock.getUserInfo(publicId)
+        val info = BilibiliSponsorBlock.getUserInfo(publicId, ignoreServerCache = true)
         mainHandler.post {
             if (!dialog.isShowing) return@post
             status.text = info.fold(
