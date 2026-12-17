@@ -181,6 +181,11 @@ object ModuleSettings {
     const val KEY_COMMENT_NO_HOTSPOT = "vid_comment_no_hotspot"
     const val KEY_COMMENT_KEYWORD_FILTER_ENABLED = "vid_comment_keyword_filter_enabled"
     const val KEY_COMMENT_KEYWORDS = "vid_comment_keywords"
+    const val KEY_COMMENT_AUTHOR_FILTER_ENABLED = "vid_comment_author_filter_enabled"
+    const val KEY_COMMENT_AUTHOR_RULES = "vid_comment_author_rules"
+    const val KEY_COMMENT_BOT_ENABLED = "vid_comment_bot_enabled"
+    const val KEY_COMMENT_CALL_BOT_ENABLED = "vid_comment_call_bot_enabled"
+    const val KEY_COMMENT_AI_NOTICE_ENABLED = "vid_comment_ai_notice_enabled"
     const val KEY_COMMENT_MIN_LEVEL_ENABLED = "vid_comment_min_level_enabled"
     const val KEY_COMMENT_MIN_LEVEL = "vid_comment_min_level"
     const val MAX_COMMENT_KEYWORDS = 64
@@ -459,6 +464,10 @@ object ModuleSettings {
         ExportableConfigSpec(KEY_UNLOCK_COMMENT_GIF_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_UNLOCK_COMMENT_GIF_ENABLED, false) },
         ExportableConfigSpec(KEY_COMMENT_NO_HOTSPOT, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_COMMENT_NO_HOTSPOT, false) },
         ExportableConfigSpec(KEY_COMMENT_KEYWORD_FILTER_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_COMMENT_KEYWORD_FILTER_ENABLED, false) },
+        ExportableConfigSpec(KEY_COMMENT_AUTHOR_FILTER_ENABLED, ExportableValueType.BOOLEAN) { isCommentAuthorFilterEnabled(it) },
+        ExportableConfigSpec(KEY_COMMENT_BOT_ENABLED, ExportableValueType.BOOLEAN) { isCommentBotEnabled(it) },
+        ExportableConfigSpec(KEY_COMMENT_CALL_BOT_ENABLED, ExportableValueType.BOOLEAN) { isCommentCallBotEnabled(it) },
+        ExportableConfigSpec(KEY_COMMENT_AI_NOTICE_ENABLED, ExportableValueType.BOOLEAN) { isCommentAiNoticeEnabled(it) },
         ExportableConfigSpec(KEY_COMMENT_MIN_LEVEL_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_COMMENT_MIN_LEVEL_ENABLED, false) },
         ExportableConfigSpec(KEY_MINE_REMOVE_VIP, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_MINE_REMOVE_VIP, false) },
         ExportableConfigSpec(KEY_MINE_KEEP_VIP_SPACE, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_MINE_KEEP_VIP_SPACE, false) },
@@ -475,6 +484,7 @@ object ModuleSettings {
         add(ExportableConfigSpec(KEY_HOME_RECOMMEND_TITLE_KEYWORDS, ExportableValueType.STRING) { it.getString(KEY_HOME_RECOMMEND_TITLE_KEYWORDS, "").orEmpty() })
         add(ExportableConfigSpec(KEY_DYNAMIC_KEYWORDS, ExportableValueType.STRING) { it.getString(KEY_DYNAMIC_KEYWORDS, "").orEmpty() })
         add(ExportableConfigSpec(KEY_COMMENT_KEYWORDS, ExportableValueType.STRING) { it.getString(KEY_COMMENT_KEYWORDS, "").orEmpty() })
+        add(ExportableConfigSpec(KEY_COMMENT_AUTHOR_RULES, ExportableValueType.STRING) { getCommentAuthorRulesText(it) })
         add(ExportableConfigSpec(KEY_COMMENT_MIN_LEVEL, ExportableValueType.INT) { getCommentMinLevel(it) })
         add(ExportableConfigSpec(KEY_CUSTOM_DOWNLOAD_CONCURRENCY, ExportableValueType.INT) { prefs ->
             prefs.getInt(KEY_CUSTOM_DOWNLOAD_CONCURRENCY, 1).coerceIn(1, 12)
@@ -1474,6 +1484,21 @@ object ModuleSettings {
             .distinct()
             .take(MAX_COMMENT_KEYWORDS)
             .toList()
+
+    fun isCommentAuthorFilterEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_COMMENT_AUTHOR_FILTER_ENABLED, false)
+
+    fun getCommentAuthorRulesText(prefs: SharedPreferences): String =
+        prefs.getString(KEY_COMMENT_AUTHOR_RULES, "").orEmpty()
+
+    fun isCommentBotEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_COMMENT_BOT_ENABLED, false)
+
+    fun isCommentCallBotEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_COMMENT_CALL_BOT_ENABLED, false)
+
+    fun isCommentAiNoticeEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_COMMENT_AI_NOTICE_ENABLED, false)
 
     fun isCommentMinLevelEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_COMMENT_MIN_LEVEL_ENABLED, false)
