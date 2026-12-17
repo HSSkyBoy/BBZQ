@@ -61,6 +61,7 @@
     <string name="story_video_component_alpha_title">Control opacity</string>
     <string name="story_video_component_alpha_summary">Current value: %1$d%%. Adjusts the opacity of video info, the right-hand actions and the top controls.</string>
     <string name="section_skip_video_ad">SponsorBlock</string>
+    <string name="section_skip_video_ad_server">Servers and mirrors</string>
     <string name="section_thanks">Credits</string>
     <string name="section_category_filter">Category filter</string>
     <string name="skip_video_ad_entry_shown_summary">The entry is now visible. Open Advanced → Hidden features for the SponsorBlock switch and category settings.</string>
@@ -161,6 +162,12 @@
     <string name="sb_cat_aigc_video">AIGC · AI video</string>
     <string name="sb_cat_aigc_overall">AIGC · Fully AI-generated</string>
     <string name="sb_server_title">API servers / node source</string>
+    <string name="sb_server_select_node_title">Choose mirror / preferred node</string>
+    <string name="sb_server_select_node_summary">Preferred: %1$s · Active: %2$s</string>
+    <string name="sb_server_sync_row_title">Sync node list from nkbe.top</string>
+    <string name="sb_server_manage_title">Node status and custom source</string>
+    <string name="sb_server_manage_summary">View node health, probe connectivity, manually import a config URL, or reset defaults.</string>
+    <string name="sb_server_action_more">More actions</string>
     <string name="sb_server_entry_summary">Active: %1$s · %2$d nodes (%3$s)</string>
     <string name="sb_server_source_nkbe">nkbe.top</string>
     <string name="sb_server_dialog_header">Active node: %1$s\nSource: %2$s\nCatalog: %3$s · %4$d nodes\nPreferred primary: %5$s</string>
@@ -176,7 +183,7 @@
     <string name="sb_server_mode_upstream">Upstream</string>
     <string name="sb_server_mode_ro">Read-only</string>
     <string name="sb_server_action_sync_nkbe">Import / refresh from nkbe.top</string>
-    <string name="sb_server_action_select_primary">Choose preferred primary</string>
+    <string name="sb_server_action_select_primary">Choose mirror / preferred node</string>
     <string name="sb_server_action_probe_active">Probe active node</string>
     <string name="sb_server_action_manual_import">Import config URL / addresses</string>
     <string name="sb_server_action_reset">Reset to default nkbe.top source</string>
@@ -469,7 +476,7 @@
     <string name="about_hide_desktop_icon_summary">Once hidden, open BBZQ from Bilibili\'s \"Settings &gt; Advanced settings\". Turn off \"Force show launcher icon\" in LSPosed first.</string>
     <string name="about_hidden_features_title">Hidden features</string>
     <string name="about_skip_video_ad_switch_title">SponsorBlock switch</string>
-    <string name="about_skip_video_ad_switch_summary">Opens the SponsorBlock main switch and the basic description.</string>
+    <string name="about_skip_video_ad_switch_summary">Configure the SponsorBlock switch, mirror nodes, and contributor account.</string>
     <string name="about_skip_video_ad_category_title">SponsorBlock categories</string>
     <string name="about_skip_video_ad_category_summary">Opens the SponsorBlock category picker.</string>
     <string name="about_access_key_title">Get AccessKey</string>

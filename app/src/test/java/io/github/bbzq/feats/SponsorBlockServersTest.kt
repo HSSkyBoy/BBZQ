@@ -117,4 +117,15 @@ class SponsorBlockServersTest {
             ),
         )
     }
+
+    @Test
+    fun setPreferredPrimarySwitchesActiveNodeAndResetsOnAuto() {
+        SponsorBlockServers.setPreferredPrimary("https://m1.example.com")
+        assertEquals("https://m1.example.com", SponsorBlockServers.getRouterStatus(nowMs).activeAddress)
+        assertEquals("https://m1.example.com", SponsorBlockServers.readOrder(nowMs).first())
+
+        SponsorBlockServers.setPreferredPrimary("")
+        assertEquals("https://p1.example.com", SponsorBlockServers.getRouterStatus(nowMs).activeAddress)
+        assertEquals("https://p1.example.com", SponsorBlockServers.readOrder(nowMs).first())
+    }
 }

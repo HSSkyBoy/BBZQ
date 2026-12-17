@@ -283,15 +283,18 @@ object SponsorBlockServers {
         return Result.success(effectiveCatalog())
     }
 
-    /** 更新使用者手動偏好的優先主站（空白表示依目錄自動選擇）。 */
+    /** 更新使用者手動偏好的優先節點／鏡像源（空白表示依目錄自動選擇）。 */
     fun setPreferredPrimary(address: String?, saveToPrefs: SharedPreferences? = null) {
         val normalized = SponsorBlockServerCatalog.normalizeServerAddress(address).orEmpty()
         synchronized(stateLock) {
             preferredPrimary = normalized
             saveToPrefs?.edit()?.putString(ModuleSettings.KEY_SPONSOR_BLOCK_PRIMARY_SERVER, normalized)?.apply()
             applyCatalogLocked(catalog)
-            if (normalized.isNotEmpty()) {
-                activeAddress = normalized
+            activeAddress = if (normalized.isNotEmpty()) {
+                normalized
+            } else {
+                val effective = effectiveCatalog()
+                effective.addresses.firstOrNull { isHealthyLocked(it) } ?: effective.primary
             }
             persistRouterStateLocked()
         }

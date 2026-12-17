@@ -369,14 +369,6 @@ internal fun SettingsContentFactory.skipVideoAdOverviewRows(): List<View> {
             true,
         ),
         createClickableInfoRow(
-            context.getString(R.string.sb_server_title),
-            sponsorBlockServerSummaryText(),
-        ) {
-            showSponsorBlockServerDialog()
-        }.also { row ->
-            sponsorBlockServerSummary = (row as ViewGroup).getChildAt(1) as TextView
-        },
-        createClickableInfoRow(
             context.getString(R.string.sb_account_title),
             context.getString(R.string.sb_account_entry_summary),
         ) {
@@ -387,6 +379,33 @@ internal fun SettingsContentFactory.skipVideoAdOverviewRows(): List<View> {
             context.getString(R.string.skip_video_ad_category_entry_summary),
         ) {
             openPage(SettingsActivity.PAGE_SKIP_VIDEO_AD_CATEGORY)
+        },
+    )
+}
+
+internal fun SettingsContentFactory.skipVideoAdServerRows(): List<View> {
+    return listOf(
+        createClickableInfoRow(
+            context.getString(R.string.sb_server_select_node_title),
+            sponsorBlockPreferredNodeSummaryText(),
+        ) {
+            showSelectSponsorBlockNodeDialog()
+        }.also { row ->
+            sponsorBlockPreferredNodeSummary = (row as ViewGroup).getChildAt(1) as TextView
+        },
+        createClickableInfoRow(
+            context.getString(R.string.sb_server_sync_row_title),
+            sponsorBlockServerSummaryText(),
+        ) {
+            syncSponsorBlockCatalogFromNkbe()
+        }.also { row ->
+            sponsorBlockServerSummary = (row as ViewGroup).getChildAt(1) as TextView
+        },
+        createClickableInfoRow(
+            context.getString(R.string.sb_server_manage_title),
+            context.getString(R.string.sb_server_manage_summary),
+        ) {
+            showSponsorBlockServerDialog()
         },
     )
 }

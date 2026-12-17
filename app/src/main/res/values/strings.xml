@@ -76,6 +76,7 @@
 
     <!-- 空降助手分組 -->
     <string name="section_skip_video_ad">空降助手</string>
+    <string name="section_skip_video_ad_server">服务器与镜像源</string>
     <string name="section_thanks">鸣谢</string>
     <string name="section_category_filter">分类过滤</string>
 
@@ -177,6 +178,12 @@
     <string name="sb_cat_aigc_video">AIGC · AI 画面</string>
     <string name="sb_cat_aigc_overall">AIGC · 全 AI 生成</string>
     <string name="sb_server_title">API 服务器 / 节点源</string>
+    <string name="sb_server_select_node_title">选择镜像源 / 优先节点</string>
+    <string name="sb_server_select_node_summary">优先：%1$s · 当前活跃：%2$s</string>
+    <string name="sb_server_sync_row_title">从 nkbe.top 同步节点源</string>
+    <string name="sb_server_manage_title">节点状态与自定义源</string>
+    <string name="sb_server_manage_summary">查看全部节点健康状态、检测连通性、手动导入配置 URL 或重置默认。</string>
+    <string name="sb_server_action_more">更多操作</string>
     <string name="sb_server_entry_summary">当前：%1$s · 共 %2$d 个节点（%3$s）</string>
     <string name="sb_server_source_nkbe">nkbe.top</string>
     <string name="sb_server_dialog_header">当前活跃：%1$s\n配置源：%2$s\n目录版本：%3$s · 共 %4$d 个节点\n优先主站：%5$s</string>
@@ -192,7 +199,7 @@
     <string name="sb_server_mode_upstream">回源</string>
     <string name="sb_server_mode_ro">只读</string>
     <string name="sb_server_action_sync_nkbe">从 nkbe.top 导入 / 更新节点</string>
-    <string name="sb_server_action_select_primary">选择优先主站</string>
+    <string name="sb_server_action_select_primary">选择镜像源 / 优先节点</string>
     <string name="sb_server_action_probe_active">检测当前节点连通性</string>
     <string name="sb_server_action_manual_import">手动导入配置 URL / 地址</string>
     <string name="sb_server_action_reset">重置为默认 nkbe.top 源</string>
@@ -501,7 +508,7 @@
     <string name="about_hide_desktop_icon_summary">隐藏后可在哔哩哔哩的「设置 → 高级设置」中打开。需先在 LSPosed 中关闭「强制显示桌面图标」。</string>
     <string name="about_hidden_features_title">隐藏功能</string>
     <string name="about_skip_video_ad_switch_title">空降助手功能开关</string>
-    <string name="about_skip_video_ad_switch_summary">进入空降助手的主开关与基础说明页。</string>
+    <string name="about_skip_video_ad_switch_summary">配置空降助手主开关、镜像源节点与贡献者账号。</string>
     <string name="about_skip_video_ad_category_title">空降助手分类设定</string>
     <string name="about_skip_video_ad_category_summary">进入 SponsorBlock 分类选择页。</string>
     <string name="about_access_key_title">获取 AccessKey</string>

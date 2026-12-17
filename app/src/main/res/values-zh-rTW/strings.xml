@@ -61,6 +61,7 @@
     <string name="story_video_component_alpha_title">控制項透明度</string>
     <string name="story_video_component_alpha_summary">目前值：%1$d%%。調整影片資訊、右側互動和頂部控制項的透明度。</string>
     <string name="section_skip_video_ad">空降助手</string>
+    <string name="section_skip_video_ad_server">伺服器與鏡像源</string>
     <string name="section_thanks">鳴謝</string>
     <string name="section_category_filter">分類過濾</string>
     <string name="skip_video_ad_entry_shown_summary">入口已顯示，請到「進階功能 → 隱藏功能」進入空降助手功能開關和分類設定頁。</string>
@@ -161,6 +162,12 @@
     <string name="sb_cat_aigc_video">AIGC · AI 畫面</string>
     <string name="sb_cat_aigc_overall">AIGC · 全 AI 生成</string>
     <string name="sb_server_title">API 伺服器 / 節點源</string>
+    <string name="sb_server_select_node_title">選擇鏡像源 / 優先節點</string>
+    <string name="sb_server_select_node_summary">優先：%1$s · 目前活躍：%2$s</string>
+    <string name="sb_server_sync_row_title">從 nkbe.top 同步節點源</string>
+    <string name="sb_server_manage_title">節點狀態與自訂源</string>
+    <string name="sb_server_manage_summary">檢視全部節點健康狀態、檢測連通性、手動匯入設定 URL 或重設預設。</string>
+    <string name="sb_server_action_more">更多操作</string>
     <string name="sb_server_entry_summary">目前：%1$s · 共 %2$d 個節點（%3$s）</string>
     <string name="sb_server_source_nkbe">nkbe.top</string>
     <string name="sb_server_dialog_header">目前活躍：%1$s\n設定源：%2$s\n目錄版本：%3$s · 共 %4$d 個節點\n優先主站：%5$s</string>
@@ -176,7 +183,7 @@
     <string name="sb_server_mode_upstream">回源</string>
     <string name="sb_server_mode_ro">唯讀</string>
     <string name="sb_server_action_sync_nkbe">從 nkbe.top 匯入 / 更新節點</string>
-    <string name="sb_server_action_select_primary">選擇優先主站</string>
+    <string name="sb_server_action_select_primary">選擇鏡像源 / 優先節點</string>
     <string name="sb_server_action_probe_active">偵測目前節點連通性</string>
     <string name="sb_server_action_manual_import">手動匯入設定 URL / 位址</string>
     <string name="sb_server_action_reset">重設為預設 nkbe.top 源</string>
@@ -469,7 +476,7 @@
     <string name="about_hide_desktop_icon_summary">隱藏後可在嗶哩嗶哩的「設定 → 進階設定」中開啟。需先在 LSPosed 中關閉「強制顯示桌面圖示」。</string>
     <string name="about_hidden_features_title">隱藏功能</string>
     <string name="about_skip_video_ad_switch_title">空降助手功能開關</string>
-    <string name="about_skip_video_ad_switch_summary">進入空降助手的主開關與基礎說明頁。</string>
+    <string name="about_skip_video_ad_switch_summary">設定空降助手主開關、鏡像源節點與貢獻者帳號。</string>
     <string name="about_skip_video_ad_category_title">空降助手分類設定</string>
     <string name="about_skip_video_ad_category_summary">進入 SponsorBlock 分類選擇頁。</string>
     <string name="about_access_key_title">取得 AccessKey</string>

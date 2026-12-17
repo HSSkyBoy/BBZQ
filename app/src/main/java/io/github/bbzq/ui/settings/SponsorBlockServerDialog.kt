@@ -23,12 +23,37 @@ import java.net.URI
  * 空降助手 API 伺服器管理：支援從 `nkbe.top/bilisponsorblock/servers.v4.json` 匯入/同步節點、
  * 檢視各節點健康狀態與地區/寫入模式、探測 `/api/ready` 連通性、切換優先主站及手動匯入。
  */
+internal fun SettingsContentFactory.sponsorBlockPreferredNodeSummaryText(): String {
+    SponsorBlockServers.initialize(prefs, context)
+    val status = SponsorBlockServers.getRouterStatus()
+    val preferredLabel = if (status.preferredPrimary.isBlank()) {
+        context.getString(R.string.sb_server_primary_auto)
+    } else {
+        hostDisplay(status.preferredPrimary)
+    }
+    return context.getString(
+        R.string.sb_server_select_node_summary,
+        preferredLabel,
+        hostDisplay(status.activeAddress),
+    )
+}
+
 internal fun SettingsContentFactory.sponsorBlockServerSummaryText(): String {
     SponsorBlockServers.initialize(prefs, context)
     val status = SponsorBlockServers.getRouterStatus()
     val activeHost = hostDisplay(status.activeAddress)
     val sourceLabel = status.updatedAt.ifBlank { context.getString(R.string.sb_server_source_nkbe) }
     return context.getString(R.string.sb_server_entry_summary, activeHost, status.nodes.size, sourceLabel)
+}
+
+internal fun SettingsContentFactory.showSelectSponsorBlockNodeDialog() {
+    SponsorBlockServers.initialize(prefs, context)
+    showSelectPrimaryServerDialog(SponsorBlockServers.getRouterStatus())
+}
+
+internal fun SettingsContentFactory.syncSponsorBlockCatalogFromNkbe() {
+    SponsorBlockServers.initialize(prefs, context)
+    syncCatalogFromNkbe()
 }
 
 internal fun SettingsContentFactory.showSponsorBlockServerDialog() {
@@ -78,27 +103,38 @@ internal fun SettingsContentFactory.showSponsorBlockServerDialog() {
         text = summaryText
         textSize = 13f
         setTextColor(summaryTextColor)
-        setPadding(dp(20), dp(12), dp(20), dp(8))
+        setPadding(dp(20), dp(12), dp(20), dp(12))
     }
 
     AlertDialog.Builder(context)
-        .setTitle(R.string.sb_server_title)
+        .setTitle(R.string.sb_server_manage_title)
         .setView(ScrollView(context).apply { addView(detailsView) })
+        .setPositiveButton(R.string.sb_server_action_probe_active) { _, _ ->
+            probeActiveServer(status.activeAddress)
+        }
+        .setNeutralButton(R.string.sb_server_action_more) { _, _ ->
+            showServerMoreActionsDialog(status)
+        }
+        .setNegativeButton(R.string.sb_close, null)
+        .show()
+}
+
+private fun SettingsContentFactory.showServerMoreActionsDialog(status: SponsorBlockServers.RouterStatus) {
+    AlertDialog.Builder(context)
+        .setTitle(R.string.sb_server_title)
         .setItems(
             arrayOf(
-                context.getString(R.string.sb_server_action_sync_nkbe),
                 context.getString(R.string.sb_server_action_select_primary),
-                context.getString(R.string.sb_server_action_probe_active),
+                context.getString(R.string.sb_server_action_sync_nkbe),
                 context.getString(R.string.sb_server_action_manual_import),
                 context.getString(R.string.sb_server_action_reset),
             ),
         ) { _, which ->
             when (which) {
-                0 -> syncCatalogFromNkbe()
-                1 -> showSelectPrimaryServerDialog(status)
-                2 -> probeActiveServer(status.activeAddress)
-                3 -> showManualServerImportDialog()
-                4 -> resetServerConfigToDefault()
+                0 -> showSelectPrimaryServerDialog(status)
+                1 -> syncCatalogFromNkbe()
+                2 -> showManualServerImportDialog()
+                3 -> resetServerConfigToDefault()
             }
         }
         .setNegativeButton(R.string.dialog_cancel, null)
@@ -153,8 +189,14 @@ private fun SettingsContentFactory.showSelectPrimaryServerDialog(status: Sponsor
                 else R.string.sb_server_role_mirror,
             )
             val region = entry.node.region.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+            val mode = when (entry.node.mode) {
+                NodeMode.READ_WRITE -> " · ${context.getString(R.string.sb_server_mode_rw)}"
+                NodeMode.UPSTREAM_FIRST -> " · ${context.getString(R.string.sb_server_mode_upstream)}"
+                NodeMode.READ_ONLY -> " · ${context.getString(R.string.sb_server_mode_ro)}"
+                NodeMode.UNKNOWN -> ""
+            }
             val stack = if (entry.node.ipStack.equals("IPv6", ignoreCase = true)) " · IPv6" else ""
-            add("${hostDisplay(entry.node.url)} ($role$region$stack)")
+            add("${hostDisplay(entry.node.url)} ($role$region$mode$stack)")
         }
     }.toTypedArray()
     val selected = addresses.indexOf(status.preferredPrimary).coerceAtLeast(0)

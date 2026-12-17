@@ -196,6 +196,8 @@ class SettingsContentFactory(
 
     internal lateinit var skipVideoAdAutoLikeSwitch: Switch
 
+    internal lateinit var sponsorBlockPreferredNodeSummary: TextView
+
     internal lateinit var sponsorBlockServerSummary: TextView
 
     internal lateinit var blockedCountView: TextView
@@ -357,6 +359,9 @@ class SettingsContentFactory(
             SettingsActivity.PAGE_SKIP_VIDEO_AD_SWITCH -> {
                 pageRoot.addSettingsSection(context.getString(R.string.section_skip_video_ad)) {
                     skipVideoAdOverviewRows()
+                }
+                pageRoot.addSettingsSection(context.getString(R.string.section_skip_video_ad_server)) {
+                    skipVideoAdServerRows()
                 }
                 pageRoot.addSettingsSection(context.getString(R.string.section_thanks)) {
                     skipVideoAdCreditRows()
@@ -818,6 +823,9 @@ class SettingsContentFactory(
         }
         if (::skipVideoAdAutoLikeSwitch.isInitialized) {
             skipVideoAdAutoLikeSwitch.isChecked = skipVideoAdAutoLikeEnabled
+        }
+        if (::sponsorBlockPreferredNodeSummary.isInitialized) {
+            sponsorBlockPreferredNodeSummary.text = sponsorBlockPreferredNodeSummaryText()
         }
         if (::sponsorBlockServerSummary.isInitialized) {
             sponsorBlockServerSummary.text = sponsorBlockServerSummaryText()
