@@ -57,41 +57,59 @@ internal fun SettingsContentFactory.copyRows(): List<View> {
     )
 }
 
-internal fun SettingsContentFactory.startupRows(): List<View> {
-    val rows = mutableListOf<View>()
-    rows += createSwitchRow(
+internal fun SettingsContentFactory.startupSplashRows(): List<View> = listOf(
+    createSwitchRow(
         context.getString(R.string.startup_skip_splash_title),
         context.getString(R.string.startup_skip_splash_summary),
         ModuleSettings.KEY_SKIP_SPLASH_AD_ENABLED,
         true,
         badges = unfinishedBadges(),
-    )
-    rows += createSwitchRow(
+    ),
+    createSwitchRow(
         context.getString(R.string.startup_splash_auto_night_title),
         context.getString(R.string.startup_splash_auto_night_summary),
         ModuleSettings.KEY_SPLASH_AUTO_NIGHT_ENABLED,
         false,
-    )
-    rows += createSwitchRow(
+    ),
+)
+
+internal fun SettingsContentFactory.startupSystemRows(): List<View> = listOf(
+    createSwitchRow(
         context.getString(R.string.startup_block_teenagers_title),
         context.getString(R.string.startup_block_teenagers_summary),
         ModuleSettings.KEY_BLOCK_TEENAGERS_MODE_DIALOG_ENABLED,
         false,
-    )
-    rows += createSwitchRow(
+    ),
+    createSwitchRow(
         context.getString(R.string.block_update_title),
         context.getString(R.string.block_update_summary),
         ModuleSettings.KEY_BLOCK_UPDATE_ENABLED,
         false,
-    )
-    rows += createSwitchRow(
+    ),
+    createSwitchRow(
         context.getString(R.string.risk_control_spoof_title),
         context.getString(R.string.risk_control_spoof_summary),
         ModuleSettings.KEY_RISK_CONTROL_SPOOF_ENABLED,
         false,
-    )
-    return rows
-}
+    ),
+)
+
+internal fun SettingsContentFactory.startupRewardAdRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.playback_skip_reward_title),
+        context.getString(R.string.playback_skip_reward_summary),
+        ModuleSettings.KEY_SKIP_REWARD_AD_ENABLED,
+        false,
+        badges = unfinishedBadges(),
+    ),
+    createSwitchRow(
+        context.getString(R.string.skip_mini_game_reward_ad_title),
+        context.getString(R.string.skip_mini_game_reward_ad_summary),
+        ModuleSettings.KEY_SKIP_MINI_GAME_REWARD_AD_ENABLED,
+        false,
+        badges = unfinishedBadges(),
+    ),
+)
 
 internal fun SettingsContentFactory.downloadRows(): List<View> {
     val rows = mutableListOf<View>()
@@ -118,7 +136,7 @@ internal fun SettingsContentFactory.downloadRows(): List<View> {
     return rows
 }
 
-internal fun SettingsContentFactory.appearanceRows(): List<View> {
+internal fun SettingsContentFactory.appearanceBottomBarRows(): List<View> {
     val rows = mutableListOf<View>()
     rows += createSwitchRow(
         context.getString(R.string.bottom_bar_title),
@@ -141,6 +159,11 @@ internal fun SettingsContentFactory.appearanceRows(): List<View> {
         )
         rows += createBottomBarItemGroup(items)
     }
+    return rows
+}
+
+internal fun SettingsContentFactory.appearanceThemeRows(): List<View> {
+    val rows = mutableListOf<View>()
     rows += createSwitchRow(
         context.getString(R.string.custom_theme_title),
         context.getString(R.string.custom_theme_summary),
@@ -169,7 +192,11 @@ internal fun SettingsContentFactory.appearanceRows(): List<View> {
         customSkinSwitch = it
     }
     rows += createCustomSkinConfigRow()
-    rows += createSwitchRow(
+    return rows
+}
+
+internal fun SettingsContentFactory.appearanceDisplayRows(): List<View> = listOf(
+    createSwitchRow(
         context.getString(R.string.custom_font_scale_title),
         context.getString(R.string.custom_font_scale_summary),
         ModuleSettings.KEY_CUSTOM_FONT_SCALE_ENABLED,
@@ -177,22 +204,15 @@ internal fun SettingsContentFactory.appearanceRows(): List<View> {
         badges = restartBadges(),
     ) {
         customFontScaleSwitch = it
-    }
-    rows += createCustomFontScaleRow()
-    rows += createSwitchRow(
+    },
+    createCustomFontScaleRow(),
+    createSwitchRow(
         context.getString(R.string.dialog_blur_background_title),
         context.getString(R.string.dialog_blur_background_summary),
         ModuleSettings.KEY_DIALOG_BLUR_BACKGROUND_ENABLED,
         true,
-    )
-    rows += createSwitchRow(
-        context.getString(R.string.home_top_bar_promotion_title),
-        context.getString(R.string.home_top_bar_promotion_summary),
-        ModuleSettings.KEY_HIDE_HOME_TOP_BAR_PROMOTION_ENABLED,
-        false,
-    )
-    return rows
-}
+    ),
+)
 
 internal fun SettingsContentFactory.searchRows(): List<View> = listOf(
     createSwitchRow(
