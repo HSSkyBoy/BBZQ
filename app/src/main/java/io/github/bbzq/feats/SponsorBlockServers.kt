@@ -14,8 +14,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToLong
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONException
@@ -44,7 +46,9 @@ object SponsorBlockServers {
     private const val CATALOG_REFRESH_INTERVAL_MS = 24 * 60 * 60_000L
     private const val CATALOG_RETRY_AFTER_FAILURE_MS = 6 * 60 * 60_000L
     private const val HEALTH_CHECK_ENDPOINT = "/api/ready"
+    private const val VIDEO_LABELS_BATCH_ENDPOINT = "/api/videoLabels/batch"
     private const val READ_ONLY_MIRROR = "read_only_mirror"
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
     private const val LOCAL_PREFS_NAME = "bbzq_sponsor_block"
     private const val LOCAL_KEY_CATALOG_JSON = "server_catalog_json"
@@ -512,6 +516,60 @@ object SponsorBlockServers {
     }
 
     /**
+     * 批次查詢影片標籤（`POST /api/videoLabels/batch`，單次 1–100 個 BV 號）。
+     * 採讀取路由與 6 秒快速逾時；若節點回傳 404/405/501（尚未支援此端點）會自動切換下一節點且不觸發熔斷。
+     */
+    fun fetchVideoLabelsBatch(
+        requestBodyJson: String,
+        ignoreServerCache: Boolean = false,
+    ): Result<WriteResponse> {
+        val now = clock()
+        val addresses = ADDRESSES
+        if (addresses.isEmpty()) return Result.failure(IOException("没有可用的空降助手服务器"))
+
+        val body = requestBodyJson.toRequestBody(JSON_MEDIA_TYPE)
+        val plan = readOrderFor(addresses, now, reserveRecoveryProbe = true)
+        var lastError: Throwable = IOException("无法连接任何空降助手服务器")
+        try {
+            for ((index, address) in plan.addresses.withIndex()) {
+                val isProbe = index == 0 && plan.recoveryProbeAddress == address
+                try {
+                    val request = requestBuilder(
+                        url = "$address$VIDEO_LABELS_BATCH_ENDPOINT",
+                        ignoreServerCache = ignoreServerCache,
+                    ).post(body).build()
+                    val response = hashHttpClient.newCall(request).execute().use { it.toWriteResponse(address) }
+
+                    if (isUnsupportedBatchLabelsResponse(response)) {
+                        lastError = IOException("HTTP ${response.code} (batch endpoint unsupported)")
+                        continue
+                    }
+                    if (isRetryableBatchLabelsResponse(response)) {
+                        markFailure(address, switchActiveNode = false)
+                        lastError = IOException("HTTP ${response.code}")
+                        continue
+                    }
+                    if (response.code == 200) {
+                        if (!isProbe && (index > 0 || address != activeAddress)) {
+                            setActiveNode(address)
+                        }
+                        markSuccess(address)
+                    } else if (isProbe) {
+                        postponeRecoveryProbe(address)
+                    }
+                    return Result.success(response)
+                } catch (error: IOException) {
+                    markFailure(address, switchActiveNode = false)
+                    lastError = error
+                }
+            }
+        } finally {
+            plan.recoveryProbeAddress?.let(recoveryProbesInFlight::remove)
+        }
+        return Result.failure(lastError)
+    }
+
+    /**
      * 送出寫入請求。只有連線失敗或節點表明自己是唯讀鏡像時才改送下一個可寫節點；
      * 其餘任何 HTTP 回應（含 4xx 業務錯誤）都直接回傳，避免同一筆資料重複寫到多個主站。
      */
@@ -623,6 +681,23 @@ object SponsorBlockServers {
         if (response.code != 200) return false
         val body = response.body.trim()
         if (body.isEmpty()) return false
+        return try {
+            JSONArray(body)
+            false
+        } catch (_: JSONException) {
+            true
+        }
+    }
+
+    internal fun isUnsupportedBatchLabelsResponse(response: WriteResponse): Boolean =
+        response.code == 404 || response.code == 405 || response.code == 501
+
+    internal fun isRetryableBatchLabelsResponse(response: WriteResponse): Boolean {
+        if (isUnsupportedBatchLabelsResponse(response)) return false
+        if (response.code == 408 || response.code >= 500) return true
+        if (response.code != 200) return false
+        val body = response.body.trim()
+        if (body.isEmpty()) return true
         return try {
             JSONArray(body)
             false

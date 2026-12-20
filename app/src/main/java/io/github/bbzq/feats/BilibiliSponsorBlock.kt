@@ -124,6 +124,16 @@ class BilibiliSponsorBlock(
     /** 待提交的片段。`full` 動作送 [0,0]，`poi` 動作 start == end。 */
     data class NewSegment(val start: Double, val end: Double, val category: String, val actionType: String)
 
+    /** `POST /api/videoLabels/batch` 回傳的整片標籤項目（不含時間區間）。 */
+    data class VideoLabel(
+        val cid: String,
+        val category: String,
+        val uuid: String,
+        val locked: Int,
+        val votes: Int,
+        val videoDuration: Int,
+    )
+
     /** `GET /api/userInfo` 的結果。 */
     data class UserInfo(
         val userName: String,
@@ -144,16 +154,23 @@ class BilibiliSponsorBlock(
         val expiresAt: Long,
     )
 
+    private data class CachedVideoLabels(
+        val labels: List<VideoLabel>,
+        val expiresAt: Long,
+    )
+
     companion object {
         const val ACTION_SKIP = "skip"
         const val ACTION_MUTE = "mute"
         const val ACTION_FULL = "full"
         const val ACTION_POI = "poi"
+        const val VIDEO_LABELS_BATCH_MAX_SIZE = 100
         private const val CATEGORY_JUMPSCARE = "jumpscare"
         private const val HASH_PREFIX_LENGTH = 4
         private const val PUBLIC_ID_HASH_TIMES = 5000
         private const val HASH_CACHE_TTL_MS = 60 * 60_000L
         private const val HASH_CACHE_MAX_ENTRIES = 256
+        private const val LABEL_CACHE_MAX_ENTRIES = 1024
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val EMPTY_BODY = ByteArray(0).toRequestBody(null)
 
@@ -161,6 +178,10 @@ class BilibiliSponsorBlock(
         private val hashResponseCache = object : LinkedHashMap<String, CachedHashResponse>(64, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedHashResponse>?): Boolean =
                 size > HASH_CACHE_MAX_ENTRIES
+        }
+        private val videoLabelCache = object : LinkedHashMap<String, CachedVideoLabels>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedVideoLabels>?): Boolean =
+                size > LABEL_CACHE_MAX_ENTRIES
         }
         private val downvotedUuids = ConcurrentHashMap.newKeySet<String>()
 
@@ -194,13 +215,160 @@ class BilibiliSponsorBlock(
             val prefix = trimmed.sha256().take(HASH_PREFIX_LENGTH)
             synchronized(cacheLock) {
                 hashResponseCache.remove(prefix)
+                videoLabelCache.remove(trimmed)
             }
         }
 
         fun clearSegmentCache() {
             synchronized(cacheLock) {
                 hashResponseCache.clear()
+                videoLabelCache.clear()
             }
+        }
+
+        fun clearVideoLabelCache(bvid: String? = null) {
+            synchronized(cacheLock) {
+                if (bvid.isNullOrBlank()) {
+                    videoLabelCache.clear()
+                } else {
+                    videoLabelCache.remove(bvid.trim())
+                }
+            }
+        }
+
+        /**
+         * 批次查詢影片整片標籤（`POST /api/videoLabels/batch`，單次最多 100 個 BV 號）。
+         *
+         * 與 `/api/skipSegments/{prefix}` 不同，此介面僅回傳影片層級標籤（無 `segment: [start, end]` 與 `actionType`），
+         * 適合資訊流批次查詢與標籤預載；播放時段跳過與時間軸標記仍須使用 [fetchVideoSegments]。
+         */
+        fun fetchVideoLabelsBatch(
+            bvids: Collection<String>,
+            ignoreCache: Boolean = false,
+        ): Result<Map<String, List<VideoLabel>>> =
+            fetchVideoLabelsBatchWith(bvids, ignoreCache) { body, skipServerCache ->
+                SponsorBlockServers.fetchVideoLabelsBatch(body, ignoreServerCache = skipServerCache)
+            }
+
+        /** 查詢單一影片的整片標籤（共用 [fetchVideoLabelsBatch] 與 1 小時快取）。 */
+        fun fetchVideoLabel(
+            bvid: String,
+            ignoreCache: Boolean = false,
+        ): Result<List<VideoLabel>> {
+            val trimmed = bvid.trim()
+            if (trimmed.isEmpty()) return Result.success(emptyList())
+            return fetchVideoLabelsBatch(listOf(trimmed), ignoreCache = ignoreCache)
+                .map { it[trimmed].orEmpty() }
+        }
+
+        internal fun fetchVideoLabelsBatchWith(
+            bvids: Collection<String>,
+            ignoreCache: Boolean = false,
+            fetcher: (requestBodyJson: String, ignoreServerCache: Boolean) -> Result<SponsorBlockServers.WriteResponse>,
+        ): Result<Map<String, List<VideoLabel>>> {
+            val normalizedIds = bvids.mapNotNull { it.trim().takeIf(String::isNotEmpty) }.distinct()
+            if (normalizedIds.isEmpty()) return Result.success(emptyMap())
+
+            val now = SponsorBlockServers.clock()
+            val results = LinkedHashMap<String, List<VideoLabel>>(normalizedIds.size)
+            val missingIds = mutableListOf<String>()
+
+            synchronized(cacheLock) {
+                for (id in normalizedIds) {
+                    if (ignoreCache) {
+                        videoLabelCache.remove(id)
+                        missingIds += id
+                    } else {
+                        val cached = videoLabelCache[id]
+                        if (cached != null && cached.expiresAt > now) {
+                            results[id] = cached.labels
+                        } else {
+                            if (cached != null) videoLabelCache.remove(id)
+                            missingIds += id
+                        }
+                    }
+                }
+            }
+
+            if (missingIds.isEmpty()) return Result.success(results)
+
+            for (chunk in missingIds.chunked(VIDEO_LABELS_BATCH_MAX_SIZE)) {
+                val requestBody = JSONObject()
+                    .put("videoIDs", JSONArray(chunk))
+                    .toString()
+                val response = fetcher(requestBody, ignoreCache).getOrElse { error ->
+                    return Result.failure(error)
+                }
+                if (response.code != 200) {
+                    return Result.failure(
+                        IOException(response.body.trim().take(300).ifBlank { "HTTP ${response.code}" }),
+                    )
+                }
+                val parsed = parseVideoLabelsBatch(response.body).getOrElse { error ->
+                    return Result.failure(error)
+                }
+                val expiresAt = SponsorBlockServers.clock() + HASH_CACHE_TTL_MS
+                synchronized(cacheLock) {
+                    for (id in chunk) {
+                        val labels = parsed[id].orEmpty()
+                        videoLabelCache[id] = CachedVideoLabels(labels = labels, expiresAt = expiresAt)
+                        results[id] = labels
+                    }
+                }
+            }
+            return Result.success(results)
+        }
+
+        internal fun parseVideoLabelsBatch(json: String): Result<Map<String, List<VideoLabel>>> = runCatching {
+            val payload = JSONArray(json)
+            val map = LinkedHashMap<String, List<VideoLabel>>(payload.length())
+            for (index in 0 until payload.length()) {
+                val entry = payload.optJSONObject(index) ?: continue
+                val videoId = entry.optString("videoID").trim()
+                if (videoId.isEmpty()) continue
+                val segments = entry.optJSONArray("segments")
+                val labels = if (segments == null) {
+                    emptyList()
+                } else {
+                    buildList {
+                        for (segIndex in 0 until segments.length()) {
+                            segments.optJSONObject(segIndex)?.toVideoLabel()?.let(::add)
+                        }
+                    }
+                }
+                map[videoId] = labels
+            }
+            map
+        }
+
+        private fun JSONObject.toVideoLabel(): VideoLabel? {
+            val category = optString("category").trim()
+            if (category.isEmpty()) return null
+            return VideoLabel(
+                cid = optString("cid").trim(),
+                category = category,
+                uuid = optString("UUID").trim(),
+                locked = optInt("locked"),
+                votes = optInt("votes"),
+                videoDuration = optInt("videoDuration"),
+            )
+        }
+
+        /**
+         * 參考 `BilibiliSponsorBlock/plugin` 的 `pickPreferredFullVideoCategory`：
+         * 同一影片有多筆整片標籤時，群組子標籤（如 `aigc_*` / `aicg_*`）讓位給其他整片標籤。
+         */
+        fun preferredVideoLabel(labels: List<VideoLabel>, cid: String? = null): VideoLabel? {
+            if (labels.isEmpty()) return null
+            val matching = if (cid.isNullOrBlank()) {
+                labels
+            } else {
+                labels.filter { it.cid.isBlank() || it.cid == cid }
+            }
+            if (matching.isEmpty()) return null
+            return matching.firstOrNull { label ->
+                ModuleSettings.sponsorBlockCategoryRecordKey(label.category) != "aigc"
+            } ?: matching.first()
         }
 
         /**
