@@ -233,10 +233,15 @@ internal fun scanCustomTheme(
             ?.let { type to it }
     } ?: return SymbolScanResult.Missing("theme color SparseArray not found: helpers=${themeHelperCandidates.size}")
 
-    val themeColorsClass = currentBridge.findClass(
+    // 9.23.0 起 GarbThemeColors 主構造改為 public(GarbInfo, ThemeDayNight)，不再有 private 構造。
+    val themeColorsCandidates = currentBridge.findClass(
         FindClass.create().matcher(ClassMatcher.create().usingStrings("GarbThemeColors(garb=")),
     ).mapNotNull { classLoader.loadClassOrNull(it.name) }
+    val themeColorsClass = themeColorsCandidates
         .firstOrNull { type -> type.declaredConstructors.any { Modifier.isPrivate(it.modifiers) } }
+        ?: themeColorsCandidates.firstOrNull { type ->
+            type.declaredConstructors.any { it.parameterCount == 2 || it.parameterCount == 10 }
+        }
 
     // 新版只剩 (BiliSkinList) 一个参数,旧版带 (BiliSkinList, boolean)
     val skinListMethod = themeStoreActivity.declaredMethods.firstOrNull {

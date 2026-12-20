@@ -96,26 +96,33 @@ internal fun SettingsContentFactory.configBackupRows(): List<View> = listOf(
     createSymbolCacheRefreshRow(),
 )
 
-internal fun SettingsContentFactory.hiddenFeaturesRows(): List<View> {
-    val rows = mutableListOf<View>()
-    val skipVisible = ModuleSettings.isSkipVideoAdSettingsVisible(prefs)
-    val accessKeyVisible = ModuleSettings.isAccessKeySettingsVisible(prefs)
-    val tryFreeQualityVisible = ModuleSettings.isTryFreeQualitySettingsVisible(prefs)
-    if (skipVisible) {
-        rows += createClickableInfoRow(
+internal fun SettingsContentFactory.hiddenFeatureSections(): List<SectionSpec> = listOf(
+    SectionSpec(context.getString(R.string.section_skip_video_ad)) { hiddenSponsorBlockRows() },
+    SectionSpec(context.getString(R.string.section_hidden_account)) { hiddenAccountRows() },
+    SectionSpec(context.getString(R.string.section_hidden_quality_download)) { hiddenQualityAndDownloadRows() },
+)
+
+private fun SettingsContentFactory.hiddenSponsorBlockRows(): List<View> {
+    if (!ModuleSettings.isSkipVideoAdSettingsVisible(prefs)) return emptyList()
+    return listOf(
+        createClickableInfoRow(
             context.getString(R.string.about_skip_video_ad_switch_title),
             context.getString(R.string.about_skip_video_ad_switch_summary),
         ) {
             openPage(SettingsActivity.PAGE_SKIP_VIDEO_AD_SWITCH)
-        }
-        rows += createClickableInfoRow(
+        },
+        createClickableInfoRow(
             context.getString(R.string.about_skip_video_ad_category_title),
             context.getString(R.string.about_skip_video_ad_category_summary),
         ) {
             openPage(SettingsActivity.PAGE_SKIP_VIDEO_AD_CATEGORY)
-        }
-    }
-    if (accessKeyVisible) {
+        },
+    )
+}
+
+private fun SettingsContentFactory.hiddenAccountRows(): List<View> {
+    val rows = mutableListOf<View>()
+    if (ModuleSettings.isAccessKeySettingsVisible(prefs)) {
         rows += createClickableInfoRow(
             context.getString(R.string.about_access_key_title),
             context.getString(R.string.about_access_key_summary),
@@ -129,53 +136,55 @@ internal fun SettingsContentFactory.hiddenFeaturesRows(): List<View> {
         ModuleSettings.KEY_AUTO_CLAIM_VIP_EXP_ENABLED,
         false,
     )
-    if (tryFreeQualityVisible) {
-        rows += createSwitchRow(
+    return rows
+}
+
+private fun SettingsContentFactory.hiddenQualityAndDownloadRows(): List<View> {
+    if (!ModuleSettings.isTryFreeQualitySettingsVisible(prefs)) return emptyList()
+    return listOf(
+        createSwitchRow(
             context.getString(R.string.unlock_video_features_title),
             context.getString(R.string.unlock_video_features_summary),
             ModuleSettings.KEY_UNLOCK_VIDEO_FEATURES_ENABLED,
             false,
-        )
-        rows += createSwitchRow(
+        ),
+        createSwitchRow(
             context.getString(R.string.unlock_video_features_ui_title),
             context.getString(R.string.unlock_video_features_ui_summary),
             ModuleSettings.KEY_UNLOCK_VIDEO_FEATURES_UI_ENABLED,
             true,
-        )
-        rows += createSwitchRow(
+        ),
+        createSwitchRow(
             context.getString(R.string.unlock_highest_bitrate_title),
             context.getString(R.string.unlock_highest_bitrate_summary),
             ModuleSettings.KEY_UNLOCK_HIGHEST_BITRATE_ENABLED,
             false,
-        )
-        rows += createSwitchRow(
+        ),
+        createSwitchRow(
             context.getString(R.string.avoid_hdr_dolby_title),
             context.getString(R.string.avoid_hdr_dolby_summary),
             ModuleSettings.KEY_AVOID_HDR_DOLBY_ENABLED,
             false,
-        )
-        rows += createSwitchRow(
+        ),
+        createSwitchRow(
             context.getString(R.string.fake_wifi_title),
             context.getString(R.string.fake_wifi_summary),
             ModuleSettings.KEY_FAKE_WIFI_ENABLED,
             true,
-        )
-        rows += createHalfScreenQualityRow()
-        rows += createFullScreenQualityRow()
-        rows += createSwitchRow(
+        ),
+        createSwitchRow(
             context.getString(R.string.video_download_title),
             context.getString(R.string.video_download_summary),
             ModuleSettings.KEY_VIDEO_DOWNLOAD_ENABLED,
             false,
-        )
-        rows += createSwitchRow(
+        ),
+        createSwitchRow(
             context.getString(R.string.ai_video_summary_title),
             context.getString(R.string.ai_video_summary_summary),
             ModuleSettings.KEY_AI_VIDEO_SUMMARY_ENABLED,
             false,
-        )
-    }
-    return rows
+        ),
+    )
 }
 
 internal fun SettingsContentFactory.skipVideoAdCreditRows(): List<View> {
@@ -187,10 +196,16 @@ internal fun SettingsContentFactory.skipVideoAdCreditRows(): List<View> {
             openUrl(SPONSOR_BLOCK_CHANNEL_URL)
         },
         createClickableInfoRow(
+            context.getString(R.string.sb_server_source_entry_title),
+            context.getString(R.string.sb_server_source_entry_summary),
+        ) {
+            openUrl(io.github.bbzq.feats.SponsorBlockServerCatalog.COMMUNITY_SERVER_CONFIG_URL)
+        },
+        createClickableInfoRow(
             context.getString(R.string.credits_title),
             context.getString(R.string.credits_summary),
         ) {
-            openUrl("https://github.com/hanydd/BilibiliSponsorBlock")
+            openUrl("https://github.com/BilibiliSponsorBlock/plugin")
         },
         createClickableInfoRow(
             context.getString(R.string.api_docs_title),

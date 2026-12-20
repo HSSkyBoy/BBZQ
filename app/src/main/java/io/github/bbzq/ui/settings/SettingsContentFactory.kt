@@ -202,6 +202,10 @@ class SettingsContentFactory(
 
     internal lateinit var skipVideoAdAutoLikeSwitch: Switch
 
+    internal lateinit var sponsorBlockPreferredNodeSummary: TextView
+
+    internal lateinit var sponsorBlockServerSummary: TextView
+
     internal lateinit var blockedCountView: TextView
 
     internal lateinit var customMineComponentHideSwitch: Switch
@@ -289,47 +293,59 @@ class SettingsContentFactory(
 
     internal fun categorySections(category: SettingsCategory): List<SectionSpec> = when (category) {
         SettingsCategory.APPEARANCE -> listOf(
-            SectionSpec(context.getString(R.string.section_ui_customize)) { appearanceRows() },
+            SectionSpec(context.getString(R.string.section_appearance_bottom_bar)) { appearanceBottomBarRows() },
+            SectionSpec(context.getString(R.string.section_appearance_theme)) { appearanceThemeRows() },
+            SectionSpec(context.getString(R.string.section_appearance_display)) { appearanceDisplayRows() },
+        )
+        SettingsCategory.STARTUP -> listOf(
+            SectionSpec(context.getString(R.string.section_startup_splash)) { startupSplashRows() },
+            SectionSpec(context.getString(R.string.section_startup_system)) { startupSystemRows() },
+            SectionSpec(context.getString(R.string.section_startup_reward_ad)) { startupRewardAdRows() },
+        )
+        SettingsCategory.NETWORK -> listOf(
+            SectionSpec(context.getString(R.string.section_video_cdn)) { customCdnRows() },
+            SectionSpec(context.getString(R.string.section_download_features)) { downloadRows() },
+            SectionSpec(context.getString(R.string.section_component_pool)) { componentPoolRows() },
         )
         SettingsCategory.SHARE -> listOf(
             SectionSpec(context.getString(R.string.section_share_link)) { shareRows() },
             SectionSpec(context.getString(R.string.section_copy_enhance)) { copyRows() },
         )
-        SettingsCategory.STARTUP -> listOf(
-            SectionSpec(context.getString(R.string.section_startup_purify)) { startupRows() },
-        )
-        SettingsCategory.NETWORK -> listOf(
-            SectionSpec(context.getString(R.string.section_download_features)) { downloadRows() },
-            SectionSpec(context.getString(R.string.section_video_cdn)) { customCdnRows() },
-            SectionSpec(context.getString(R.string.section_component_pool)) { componentPoolRows() },
-        )
         SettingsCategory.HOME -> listOf(
-            SectionSpec(context.getString(R.string.section_home_recommend_purify)) { homeRecommendRows() },
+            SectionSpec(context.getString(R.string.section_home_top_tabs)) { homeTopBarAndTabRows() },
+            SectionSpec(context.getString(R.string.section_home_feed)) { homeFeedRows() },
+            SectionSpec(context.getString(R.string.section_home_components)) { homeComponentRows() },
         )
         SettingsCategory.SEARCH -> listOf(
             SectionSpec(context.getString(R.string.section_search)) { searchRows() },
         )
         SettingsCategory.PLAYBACK -> listOf(
-            SectionSpec(context.getString(R.string.section_playback_promo)) { playbackPromoRows() },
+            SectionSpec(context.getString(R.string.section_playback_quality)) { playbackQualityRows() },
             SectionSpec(context.getString(R.string.section_playback_player)) { playbackPlayerRows() },
             SectionSpec(context.getString(R.string.section_playback_speed)) { playbackSpeedRows() },
+            SectionSpec(context.getString(R.string.section_playback_promo)) { playbackPromoRows() },
             SectionSpec(context.getString(R.string.section_playback_recommend)) { playbackRecommendRows() },
             SectionSpec(context.getString(R.string.section_playback_interact)) { playbackInteractRows() },
         )
+        SettingsCategory.COMMENT -> listOf(
+            SectionSpec(context.getString(R.string.section_comment_filter)) { commentFilterRows() },
+            SectionSpec(context.getString(R.string.section_comment_purify_ui)) { commentPurifyUiRows() },
+            SectionSpec(context.getString(R.string.section_comment_enhance)) { commentEnhanceRows() },
+        )
         SettingsCategory.STORY -> listOf(
-            SectionSpec(context.getString(R.string.section_story_purify)) { storyRows() },
+            SectionSpec(context.getString(R.string.section_story_display)) { storyDisplayRows() },
+            SectionSpec(context.getString(R.string.section_story_ad)) { storyAdRows() },
         )
         SettingsCategory.LIVE -> listOf(
             SectionSpec(context.getString(R.string.section_live)) { liveRows() },
         )
-        SettingsCategory.COMMENT -> listOf(
-            SectionSpec(context.getString(R.string.section_comment_purify)) { commentRows() },
-        )
         SettingsCategory.DYNAMIC -> listOf(
-            SectionSpec(context.getString(R.string.section_dynamic_page)) { dynamicRows() },
+            SectionSpec(context.getString(R.string.section_dynamic_tabs)) { dynamicTabRows() },
+            SectionSpec(context.getString(R.string.section_dynamic_filter)) { dynamicFilterRows() },
         )
         SettingsCategory.MINE -> listOf(
-            SectionSpec(context.getString(R.string.section_mine_customize)) { mineProfileRows() },
+            SectionSpec(context.getString(R.string.section_mine_customize)) { minePurifyRows() },
+            SectionSpec(context.getString(R.string.section_mine_space)) { mineSpaceDisplayRows() },
         )
     }
 
@@ -350,6 +366,9 @@ class SettingsContentFactory(
                 pageRoot.addSettingsSection(context.getString(R.string.section_skip_video_ad)) {
                     skipVideoAdOverviewRows()
                 }
+                pageRoot.addSettingsSection(context.getString(R.string.section_skip_video_ad_server)) {
+                    skipVideoAdServerRows()
+                }
                 pageRoot.addSettingsSection(context.getString(R.string.section_thanks)) {
                     skipVideoAdCreditRows()
                 }
@@ -364,11 +383,7 @@ class SettingsContentFactory(
                 }
             }
 
-            SettingsActivity.PAGE_HIDDEN_FEATURES -> {
-                pageRoot.addSettingsSection(context.getString(R.string.about_hidden_features_title)) {
-                    hiddenFeaturesRows()
-                }
-            }
+            SettingsActivity.PAGE_HIDDEN_FEATURES -> pageRoot.addSections(hiddenFeatureSections())
 
             SettingsActivity.PAGE_UPDATE -> {
                 pageRoot.addSettingsSection(context.getString(R.string.about_update_title)) {
@@ -825,6 +840,12 @@ class SettingsContentFactory(
         }
         if (::skipVideoAdAutoLikeSwitch.isInitialized) {
             skipVideoAdAutoLikeSwitch.isChecked = skipVideoAdAutoLikeEnabled
+        }
+        if (::sponsorBlockPreferredNodeSummary.isInitialized) {
+            sponsorBlockPreferredNodeSummary.text = sponsorBlockPreferredNodeSummaryText()
+        }
+        if (::sponsorBlockServerSummary.isInitialized) {
+            sponsorBlockServerSummary.text = sponsorBlockServerSummaryText()
         }
         if (::symbolScanStatusSummary.isInitialized) {
             symbolScanStatusSummary.text = symbolScanSummary()

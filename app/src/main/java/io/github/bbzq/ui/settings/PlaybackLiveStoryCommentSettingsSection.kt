@@ -26,6 +26,11 @@ import io.github.bbzq.ui.CdnPriorityListDialog
 import io.github.bbzq.ui.CdnSpeedTestDialog
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.TITLE_KEYWORD_SUMMARY_MAX_ITEMS
 
+internal fun SettingsContentFactory.playbackQualityRows(): List<View> = listOf(
+    createHalfScreenQualityRow(),
+    createFullScreenQualityRow(),
+)
+
 internal fun SettingsContentFactory.playbackPromoRows(): List<View> {
     val rows = mutableListOf<View>()
     if (ModuleSettings.isSkipVideoAdSettingsVisible(prefs)) {
@@ -66,27 +71,6 @@ internal fun SettingsContentFactory.playbackPromoRows(): List<View> {
         context.getString(R.string.playback_hide_video_mention_title),
         context.getString(R.string.playback_hide_video_mention_summary),
         ModuleSettings.KEY_PURIFY_VIDEO_MENTION_ENABLED,
-        false,
-        badges = unfinishedBadges(),
-    )
-    rows += createSwitchRow(
-        context.getString(R.string.playback_block_ai_declared_video_title),
-        context.getString(R.string.playback_block_ai_declared_video_summary),
-        ModuleSettings.KEY_BLOCK_AI_DECLARED_VIDEO_ENABLED,
-        false,
-        badges = unfinishedBadges() + restartBadges(),
-    )
-    rows += createSwitchRow(
-        context.getString(R.string.playback_skip_reward_title),
-        context.getString(R.string.playback_skip_reward_summary),
-        ModuleSettings.KEY_SKIP_REWARD_AD_ENABLED,
-        false,
-        badges = unfinishedBadges(),
-    )
-    rows += createSwitchRow(
-        context.getString(R.string.skip_mini_game_reward_ad_title),
-        context.getString(R.string.skip_mini_game_reward_ad_summary),
-        ModuleSettings.KEY_SKIP_MINI_GAME_REWARD_AD_ENABLED,
         false,
         badges = unfinishedBadges(),
     )
@@ -170,6 +154,13 @@ internal fun SettingsContentFactory.playbackSpeedRows(): List<View> = listOf(
 internal fun SettingsContentFactory.playbackRecommendRows(): List<View> {
     val rows = mutableListOf<View>()
     rows += createSwitchRow(
+        context.getString(R.string.playback_block_ai_declared_video_title),
+        context.getString(R.string.playback_block_ai_declared_video_summary),
+        ModuleSettings.KEY_BLOCK_AI_DECLARED_VIDEO_ENABLED,
+        false,
+        badges = unfinishedBadges() + restartBadges(),
+    )
+    rows += createSwitchRow(
         context.getString(R.string.video_detail_relate_custom_filter_title),
         context.getString(R.string.video_detail_relate_custom_filter_summary),
         ModuleSettings.KEY_CUSTOM_VIDEO_DETAIL_RELATE_FILTER_ENABLED,
@@ -223,18 +214,6 @@ internal fun SettingsContentFactory.playbackInteractRows(): List<View> = listOf(
 
 internal fun SettingsContentFactory.liveRows(): List<View> = listOf(
     createSwitchRow(
-        context.getString(R.string.block_live_reservation_title),
-        context.getString(R.string.block_live_reservation_summary),
-        ModuleSettings.KEY_BLOCK_LIVE_RESERVATION_ENABLED,
-        false,
-    ),
-    createSwitchRow(
-        context.getString(R.string.block_live_room_qoe_popup_title),
-        context.getString(R.string.block_live_room_qoe_popup_summary),
-        ModuleSettings.KEY_BLOCK_LIVE_ROOM_QOE_POPUP_ENABLED,
-        false,
-    ),
-    createSwitchRow(
         context.getString(R.string.remove_live_room_blur_mask_title),
         context.getString(R.string.remove_live_room_blur_mask_summary),
         ModuleSettings.KEY_REMOVE_LIVE_ROOM_BLUR_MASK_ENABLED,
@@ -244,6 +223,18 @@ internal fun SettingsContentFactory.liveRows(): List<View> = listOf(
         context.getString(R.string.disable_live_room_vertical_swipe_title),
         context.getString(R.string.disable_live_room_vertical_swipe_summary),
         ModuleSettings.KEY_DISABLE_LIVE_ROOM_VERTICAL_SWIPE_ENABLED,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.block_live_room_qoe_popup_title),
+        context.getString(R.string.block_live_room_qoe_popup_summary),
+        ModuleSettings.KEY_BLOCK_LIVE_ROOM_QOE_POPUP_ENABLED,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.block_live_reservation_title),
+        context.getString(R.string.block_live_reservation_summary),
+        ModuleSettings.KEY_BLOCK_LIVE_RESERVATION_ENABLED,
         false,
     ),
 )
@@ -266,127 +257,131 @@ internal fun SettingsContentFactory.customCdnRows(): List<View> = listOf(
     ),
 )
 
-internal fun SettingsContentFactory.commentRows(): List<View> {
-    return listOf(
-        createSwitchRow(
-            context.getString(R.string.comment_keyword_filter_title),
-            context.getString(R.string.comment_keyword_filter_summary),
-            ModuleSettings.KEY_COMMENT_KEYWORD_FILTER_ENABLED,
-            false,
-        ) {
-            commentKeywordFilterSwitch = it
-        },
-        createCommentKeywordRow(),
-        createSwitchRow(
-            context.getString(R.string.comment_author_filter_title),
-            context.getString(R.string.comment_author_filter_summary),
-            ModuleSettings.KEY_COMMENT_AUTHOR_FILTER_ENABLED,
-            false,
-            badges = restartBadges(),
-        ) {
-            commentAuthorFilterSwitch = it
-        },
-        createClickableInfoRow(
-            context.getString(R.string.comment_author_rules_title),
-            commentAuthorRulesSummaryText(),
-        ) {
-            showCommentAuthorRulesDialog()
-        }.also {
-            commentAuthorRulesRow = it
-            commentAuthorRulesSummary = (it as ViewGroup).getChildAt(1) as TextView
-        },
-        createSwitchRow(
-            context.getString(R.string.comment_bot_title),
-            context.getString(R.string.comment_bot_summary),
-            ModuleSettings.KEY_COMMENT_BOT_ENABLED,
-            false,
-            badges = restartBadges(),
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_call_bot_title),
-            context.getString(R.string.comment_call_bot_summary),
-            ModuleSettings.KEY_COMMENT_CALL_BOT_ENABLED,
-            false,
-            badges = restartBadges(),
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_ai_notice_title),
-            context.getString(R.string.comment_ai_notice_summary),
-            ModuleSettings.KEY_COMMENT_AI_NOTICE_ENABLED,
-            false,
-            badges = listOf(RowBadge.RESTART, RowBadge.EXPERIMENTAL),
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_min_level_switch_title),
-            context.getString(R.string.comment_min_level_switch_summary),
-            ModuleSettings.KEY_COMMENT_MIN_LEVEL_ENABLED,
-            false,
-        ) {
-            commentMinLevelSwitch = it
-        },
-        createCommentMinLevelRow(),
-        createSwitchRow(
-            context.getString(R.string.comment_disable_title),
-            context.getString(R.string.comment_disable_summary),
-            ModuleSettings.KEY_COMMENT_DISABLE,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_quick_reply_title),
-            context.getString(R.string.comment_no_quick_reply_summary),
-            ModuleSettings.KEY_COMMENT_NO_QUICK_REPLY,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_vote_title),
-            context.getString(R.string.comment_no_vote_summary),
-            ModuleSettings.KEY_COMMENT_NO_VOTE,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_follow_title),
-            context.getString(R.string.comment_no_follow_summary),
-            ModuleSettings.KEY_COMMENT_NO_FOLLOW,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_search_title),
-            context.getString(R.string.comment_no_search_summary),
-            ModuleSettings.KEY_COMMENT_NO_SEARCH,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_empty_page_title),
-            context.getString(R.string.comment_no_empty_page_summary),
-            ModuleSettings.KEY_COMMENT_NO_EMPTY_PAGE,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_qoe_title),
-            context.getString(R.string.comment_no_qoe_summary),
-            ModuleSettings.KEY_COMMENT_NO_QOE,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_operation_title),
-            context.getString(R.string.comment_no_operation_summary),
-            ModuleSettings.KEY_COMMENT_NO_OPERATION,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.unlock_comment_gif_title),
-            context.getString(R.string.unlock_comment_gif_summary),
-            ModuleSettings.KEY_UNLOCK_COMMENT_GIF_ENABLED,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.comment_no_hotspot_title),
-            context.getString(R.string.comment_no_hotspot_summary),
-            ModuleSettings.KEY_COMMENT_NO_HOTSPOT,
-            false,
-        ),
-    )
-}
+internal fun SettingsContentFactory.commentFilterRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.comment_keyword_filter_title),
+        context.getString(R.string.comment_keyword_filter_summary),
+        ModuleSettings.KEY_COMMENT_KEYWORD_FILTER_ENABLED,
+        false,
+    ) {
+        commentKeywordFilterSwitch = it
+    },
+    createCommentKeywordRow(),
+    createSwitchRow(
+        context.getString(R.string.comment_author_filter_title),
+        context.getString(R.string.comment_author_filter_summary),
+        ModuleSettings.KEY_COMMENT_AUTHOR_FILTER_ENABLED,
+        false,
+        badges = restartBadges(),
+    ) {
+        commentAuthorFilterSwitch = it
+    },
+    createClickableInfoRow(
+        context.getString(R.string.comment_author_rules_title),
+        commentAuthorRulesSummaryText(),
+    ) {
+        showCommentAuthorRulesDialog()
+    }.also {
+        commentAuthorRulesRow = it
+        commentAuthorRulesSummary = (it as ViewGroup).getChildAt(1) as TextView
+    },
+    createSwitchRow(
+        context.getString(R.string.comment_bot_title),
+        context.getString(R.string.comment_bot_summary),
+        ModuleSettings.KEY_COMMENT_BOT_ENABLED,
+        false,
+        badges = restartBadges(),
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_call_bot_title),
+        context.getString(R.string.comment_call_bot_summary),
+        ModuleSettings.KEY_COMMENT_CALL_BOT_ENABLED,
+        false,
+        badges = restartBadges(),
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_ai_notice_title),
+        context.getString(R.string.comment_ai_notice_summary),
+        ModuleSettings.KEY_COMMENT_AI_NOTICE_ENABLED,
+        false,
+        badges = listOf(RowBadge.RESTART, RowBadge.EXPERIMENTAL),
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_min_level_switch_title),
+        context.getString(R.string.comment_min_level_switch_summary),
+        ModuleSettings.KEY_COMMENT_MIN_LEVEL_ENABLED,
+        false,
+    ) {
+        commentMinLevelSwitch = it
+    },
+    createCommentMinLevelRow(),
+)
+
+internal fun SettingsContentFactory.commentPurifyUiRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.comment_disable_title),
+        context.getString(R.string.comment_disable_summary),
+        ModuleSettings.KEY_COMMENT_DISABLE,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_operation_title),
+        context.getString(R.string.comment_no_operation_summary),
+        ModuleSettings.KEY_COMMENT_NO_OPERATION,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_hotspot_title),
+        context.getString(R.string.comment_no_hotspot_summary),
+        ModuleSettings.KEY_COMMENT_NO_HOTSPOT,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_vote_title),
+        context.getString(R.string.comment_no_vote_summary),
+        ModuleSettings.KEY_COMMENT_NO_VOTE,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_follow_title),
+        context.getString(R.string.comment_no_follow_summary),
+        ModuleSettings.KEY_COMMENT_NO_FOLLOW,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_search_title),
+        context.getString(R.string.comment_no_search_summary),
+        ModuleSettings.KEY_COMMENT_NO_SEARCH,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_empty_page_title),
+        context.getString(R.string.comment_no_empty_page_summary),
+        ModuleSettings.KEY_COMMENT_NO_EMPTY_PAGE,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_qoe_title),
+        context.getString(R.string.comment_no_qoe_summary),
+        ModuleSettings.KEY_COMMENT_NO_QOE,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.comment_no_quick_reply_title),
+        context.getString(R.string.comment_no_quick_reply_summary),
+        ModuleSettings.KEY_COMMENT_NO_QUICK_REPLY,
+        false,
+    ),
+)
+
+internal fun SettingsContentFactory.commentEnhanceRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.unlock_comment_gif_title),
+        context.getString(R.string.unlock_comment_gif_summary),
+        ModuleSettings.KEY_UNLOCK_COMMENT_GIF_ENABLED,
+        false,
+    ),
+)
 
 internal fun SettingsContentFactory.skipVideoAdOverviewRows(): List<View> {
     return listOf(
@@ -429,6 +424,33 @@ internal fun SettingsContentFactory.skipVideoAdOverviewRows(): List<View> {
     )
 }
 
+internal fun SettingsContentFactory.skipVideoAdServerRows(): List<View> {
+    return listOf(
+        createClickableInfoRow(
+            context.getString(R.string.sb_server_select_node_title),
+            sponsorBlockPreferredNodeSummaryText(),
+        ) {
+            showSelectSponsorBlockNodeDialog()
+        }.also { row ->
+            sponsorBlockPreferredNodeSummary = (row as ViewGroup).getChildAt(1) as TextView
+        },
+        createClickableInfoRow(
+            context.getString(R.string.sb_server_sync_row_title),
+            sponsorBlockServerSummaryText(),
+        ) {
+            syncSponsorBlockCatalogFromNkbe()
+        }.also { row ->
+            sponsorBlockServerSummary = (row as ViewGroup).getChildAt(1) as TextView
+        },
+        createClickableInfoRow(
+            context.getString(R.string.sb_server_manage_title),
+            context.getString(R.string.sb_server_manage_summary),
+        ) {
+            showSponsorBlockServerDialog()
+        },
+    )
+}
+
 internal fun SettingsContentFactory.skipVideoAdCategoryRows(): List<View> {
     val rows = mutableListOf<View>()
     rows += createInfoRow(
@@ -453,35 +475,38 @@ internal fun SettingsContentFactory.skipVideoAdCategoryRows(): List<View> {
     return rows
 }
 
-internal fun SettingsContentFactory.storyRows(): List<View> {
-    val rows = mutableListOf<View>()
-    rows += createSwitchRow(
+internal fun SettingsContentFactory.storyDisplayRows(): List<View> = listOf(
+    createSwitchRow(
         context.getString(R.string.story_video_default_launch_title),
         context.getString(R.string.story_video_default_launch_summary),
         ModuleSettings.KEY_STORY_VIDEO_DEFAULT_LAUNCH_ENABLED,
         false,
-    )
-    rows += createSwitchRow(
+    ),
+    createSwitchRow(
         context.getString(R.string.story_video_as_detail_title),
         context.getString(R.string.story_video_as_detail_summary),
         ModuleSettings.KEY_STORY_VIDEO_AS_DETAIL_ENABLED,
         false,
-    )
-    rows += createSwitchRow(
+    ),
+    createSwitchRow(
         context.getString(R.string.story_video_immersive_fullscreen_title),
         context.getString(R.string.story_video_immersive_fullscreen_summary),
         ModuleSettings.KEY_STORY_VIDEO_IMMERSIVE_FULLSCREEN_ENABLED,
         false,
     ) {
         storyVideoImmersiveFullscreenSwitch = it
-    }
-    rows += createSwitchRow(
+    },
+    createSwitchRow(
         context.getString(R.string.story_video_keep_danmaku_on_comment_title),
         context.getString(R.string.story_video_keep_danmaku_on_comment_summary),
         ModuleSettings.KEY_STORY_VIDEO_KEEP_DANMAKU_ON_COMMENT_ENABLED,
         false,
-    )
-    rows += createStoryVideoComponentAlphaRow()
+    ),
+    createStoryVideoComponentAlphaRow(),
+)
+
+internal fun SettingsContentFactory.storyAdRows(): List<View> {
+    val rows = mutableListOf<View>()
     rows += createSwitchRow(
         context.getString(R.string.purify_story_video_ad_title),
         context.getString(R.string.purify_story_video_ad_summary),
@@ -742,6 +767,7 @@ internal fun SettingsContentFactory.createHalfScreenQualityRow(): View {
             context.getString(R.string.half_screen_quality_title),
             context.getString(R.string.half_screen_quality_summary, ""),
             ModuleSettings.KEY_HALF_SCREEN_QUALITY,
+            isEnabledProvider = { ModuleSettings.getHalfScreenQuality(prefs) != 0 },
         )
     }
 }
@@ -792,6 +818,7 @@ internal fun SettingsContentFactory.createFullScreenQualityRow(): View {
             context.getString(R.string.full_screen_quality_title),
             context.getString(R.string.full_screen_quality_summary, ""),
             ModuleSettings.KEY_FULL_SCREEN_QUALITY,
+            isEnabledProvider = { ModuleSettings.getFullScreenQuality(prefs) != 0 },
         )
     }
 }

@@ -11,29 +11,14 @@ import io.github.bbzq.ModuleSettings
 import io.github.bbzq.R
 import io.github.bbzq.ui.settings.SettingsContentFactory.Companion.TITLE_KEYWORD_SUMMARY_MAX_ITEMS
 
-internal fun SettingsContentFactory.homeRecommendRows(): List<View> {
+internal fun SettingsContentFactory.homeTopBarAndTabRows(): List<View> {
     val rows = mutableListOf<View>()
     rows += createSwitchRow(
-        context.getString(R.string.home_recommend_preload_title),
-        context.getString(R.string.home_recommend_preload_summary),
-        ModuleSettings.KEY_HOME_RECOMMEND_PRELOAD_ENABLED,
+        context.getString(R.string.home_top_bar_promotion_title),
+        context.getString(R.string.home_top_bar_promotion_summary),
+        ModuleSettings.KEY_HIDE_HOME_TOP_BAR_PROMOTION_ENABLED,
         false,
     )
-    rows += createSwitchRow(
-        context.getString(R.string.home_recommend_custom_filter_title),
-        context.getString(R.string.home_recommend_custom_filter_summary),
-        ModuleSettings.KEY_CUSTOM_HOME_RECOMMEND_FILTER_ENABLED,
-        false,
-    ) {
-        homeRecommendItemSwitch = it
-    }
-
-    rows += createHomeRecommendTitleKeywordRow()
-    rows += createInfoRow(
-        context.getString(R.string.home_recommend_custom_filter_item_title),
-        context.getString(R.string.home_recommend_custom_filter_info_summary),
-    )
-    rows += createHomeRecommendItemGroup(homeRecommendItems())
     rows += createSwitchRow(
         context.getString(R.string.home_recommend_tab_filter_title),
         context.getString(R.string.home_recommend_tab_filter_summary),
@@ -55,6 +40,34 @@ internal fun SettingsContentFactory.homeRecommendRows(): List<View> {
         )
         rows += createHomeRecommendTabGroup(tabs)
     }
+    return rows
+}
+
+internal fun SettingsContentFactory.homeFeedRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.home_recommend_preload_title),
+        context.getString(R.string.home_recommend_preload_summary),
+        ModuleSettings.KEY_HOME_RECOMMEND_PRELOAD_ENABLED,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.home_recommend_custom_filter_title),
+        context.getString(R.string.home_recommend_custom_filter_summary),
+        ModuleSettings.KEY_CUSTOM_HOME_RECOMMEND_FILTER_ENABLED,
+        false,
+    ) {
+        homeRecommendItemSwitch = it
+    },
+    createHomeRecommendTitleKeywordRow(),
+    createInfoRow(
+        context.getString(R.string.home_recommend_custom_filter_item_title),
+        context.getString(R.string.home_recommend_custom_filter_info_summary),
+    ),
+    createHomeRecommendItemGroup(homeRecommendItems()),
+)
+
+internal fun SettingsContentFactory.homeComponentRows(): List<View> {
+    val rows = mutableListOf<View>()
     rows += createSwitchRow(
         context.getString(R.string.home_recommend_hide_all_title),
         context.getString(R.string.home_recommend_hide_all_summary),
@@ -71,7 +84,6 @@ internal fun SettingsContentFactory.homeRecommendRows(): List<View> {
     ) {
         customHomeComponentHideSwitch = it
     }
-
     val components = homeComponentItems()
     if (components.isEmpty()) {
         rows += createInfoRow(
@@ -88,46 +100,48 @@ internal fun SettingsContentFactory.homeRecommendRows(): List<View> {
     return rows
 }
 
-internal fun SettingsContentFactory.dynamicRows(): List<View> {
-    return listOf(
-        createSwitchRow(
-            context.getString(R.string.dynamic_preferred_video_tab_title),
-            context.getString(R.string.dynamic_preferred_video_tab_summary),
-            ModuleSettings.KEY_DYNAMIC_PREFERRED_VIDEO_TAB_ENABLED,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.dynamic_remove_city_tab_title),
-            context.getString(R.string.dynamic_remove_city_tab_summary),
-            ModuleSettings.KEY_DYNAMIC_REMOVE_CITY_TAB_ENABLED,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.dynamic_remove_school_tab_title),
-            context.getString(R.string.dynamic_remove_school_tab_summary),
-            ModuleSettings.KEY_DYNAMIC_REMOVE_SCHOOL_TAB_ENABLED,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.dynamic_force_old_tab_title),
-            context.getString(R.string.dynamic_force_old_tab_summary),
-            ModuleSettings.KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED,
-            false,
-        ),
-        createSwitchRow(
-            context.getString(R.string.dynamic_keyword_filter_title),
-            context.getString(R.string.dynamic_keyword_filter_summary),
-            ModuleSettings.KEY_DYNAMIC_KEYWORD_FILTER_ENABLED,
-            false,
-        ) {
-            dynamicKeywordFilterSwitch = it
-        },
-        createDynamicKeywordRow(),
-    )
-}
+internal fun SettingsContentFactory.dynamicTabRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.dynamic_preferred_video_tab_title),
+        context.getString(R.string.dynamic_preferred_video_tab_summary),
+        ModuleSettings.KEY_DYNAMIC_PREFERRED_VIDEO_TAB_ENABLED,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.dynamic_remove_city_tab_title),
+        context.getString(R.string.dynamic_remove_city_tab_summary),
+        ModuleSettings.KEY_DYNAMIC_REMOVE_CITY_TAB_ENABLED,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.dynamic_remove_school_tab_title),
+        context.getString(R.string.dynamic_remove_school_tab_summary),
+        ModuleSettings.KEY_DYNAMIC_REMOVE_SCHOOL_TAB_ENABLED,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.dynamic_force_old_tab_title),
+        context.getString(R.string.dynamic_force_old_tab_summary),
+        ModuleSettings.KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED,
+        false,
+        badges = restartBadges(),
+    ),
+)
 
-internal fun SettingsContentFactory.mineProfileRows(): List<View> {
-    return listOf(
+internal fun SettingsContentFactory.dynamicFilterRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.dynamic_keyword_filter_title),
+        context.getString(R.string.dynamic_keyword_filter_summary),
+        ModuleSettings.KEY_DYNAMIC_KEYWORD_FILTER_ENABLED,
+        false,
+    ) {
+        dynamicKeywordFilterSwitch = it
+    },
+    createDynamicKeywordRow(),
+)
+
+internal fun SettingsContentFactory.minePurifyRows(): List<View> {
+    val rows = mutableListOf<View>(
         createSwitchRow(
             context.getString(R.string.mine_remove_vip_title),
             context.getString(R.string.mine_remove_vip_summary),
@@ -154,34 +168,37 @@ internal fun SettingsContentFactory.mineProfileRows(): List<View> {
             ModuleSettings.KEY_MINE_COMPONENT_WHITELIST_MODE,
             false,
         ),
-    ).toMutableList().also { rows ->
-        val components = mineComponentItems()
-        if (components.isEmpty()) {
-            rows += createInfoRow(
-                context.getString(R.string.mine_component_title),
-                context.getString(R.string.mine_component_unavailable_summary),
-            )
-        } else {
-            rows += createInfoRow(
-                context.getString(R.string.mine_component_title),
-                context.getString(R.string.mine_component_info_summary),
-            )
-            rows += createMineComponentPickerRow(components)
-        }
-        rows += createSwitchRow(
-            context.getString(R.string.full_number_format_title),
-            context.getString(R.string.full_number_format_summary),
-            ModuleSettings.KEY_FULL_NUMBER_FORMAT_ENABLED,
-            false,
+    )
+    val components = mineComponentItems()
+    if (components.isEmpty()) {
+        rows += createInfoRow(
+            context.getString(R.string.mine_component_title),
+            context.getString(R.string.mine_component_unavailable_summary),
         )
-        rows += createSwitchRow(
-            context.getString(R.string.space_fix_title),
-            context.getString(R.string.space_fix_summary),
-            ModuleSettings.KEY_SPACE_FIX_ENABLED,
-            false,
+    } else {
+        rows += createInfoRow(
+            context.getString(R.string.mine_component_title),
+            context.getString(R.string.mine_component_info_summary),
         )
+        rows += createMineComponentPickerRow(components)
     }
+    return rows
 }
+
+internal fun SettingsContentFactory.mineSpaceDisplayRows(): List<View> = listOf(
+    createSwitchRow(
+        context.getString(R.string.space_fix_title),
+        context.getString(R.string.space_fix_summary),
+        ModuleSettings.KEY_SPACE_FIX_ENABLED,
+        false,
+    ),
+    createSwitchRow(
+        context.getString(R.string.full_number_format_title),
+        context.getString(R.string.full_number_format_summary),
+        ModuleSettings.KEY_FULL_NUMBER_FORMAT_ENABLED,
+        false,
+    ),
+)
 
 private fun SettingsContentFactory.createHomeRecommendTitleKeywordRow(): View {
     homeRecommendTitleKeywordSummaryView = TextView(context).apply {

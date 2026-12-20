@@ -5,10 +5,7 @@ import io.github.bbzq.feats.BaseRoamingHook
 import io.github.bbzq.feats.RoamingEnv
 import io.github.bbzq.feats.allFields
 import io.github.bbzq.feats.findClassOrNull
-import io.github.bbzq.feats.getObjectField
-import io.github.bbzq.feats.getStaticObjectField
 import io.github.bbzq.feats.intercept
-import io.github.bbzq.feats.setObjectField
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 
@@ -18,6 +15,7 @@ class DaggerCircularDependencyFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (env.processName != env.packageName) return
 
         val candidateClasses = listOf(
+            "fv90",
             "j11.b",
             "XR0.L",
             "dagger.internal.DoubleCheck",
@@ -105,27 +103,35 @@ class DaggerCircularDependencyFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     private fun resolveAllocatedInstance(thisObj: Any): Any? {
         val clazz = thisObj.javaClass
-
-        val directB = thisObj.getObjectField("b") ?: thisObj.getObjectField("instance")
-        val sentinelC = clazz.getStaticObjectField("c") ?: clazz.getStaticObjectField("UNINITIALIZED")
-        if (directB != null && directB !== sentinelC) {
-            val _ = runCatching { thisObj.setObjectField("b", directB) }
-            val _ = runCatching { thisObj.setObjectField("a", null) }
-            val _ = runCatching { thisObj.setObjectField("provider", null) }
-            return directB
-        }
-
-        val sentinels = clazz.allFields()
+        val fields = clazz.allFields().toList()
+        val sentinels = fields
             .filter { Modifier.isStatic(it.modifiers) }
             .mapNotNull { runCatching { it.get(null) }.getOrNull() }
             .toSet()
+        val providerField = fields.firstOrNull { field ->
+            !Modifier.isStatic(field.modifiers) &&
+                (field.type.name.contains("Provider") || field.name == "provider")
+        }
+        val instanceField = fields.firstOrNull { field ->
+            !Modifier.isStatic(field.modifiers) &&
+                field !== providerField &&
+                field.type == Any::class.java
+        }
+        if (instanceField != null) {
+            val allocated = runCatching { instanceField.get(thisObj) }.getOrNull()
+            if (allocated != null && allocated !in sentinels) {
+                val _ = runCatching { providerField?.set(thisObj, null) }
+                return allocated
+            }
+        }
 
-        for (field in clazz.allFields()) {
-            if (Modifier.isStatic(field.modifiers)) continue
+        for (field in fields) {
+            if (Modifier.isStatic(field.modifiers) || field === providerField) continue
             val value = runCatching { field.get(thisObj) }.getOrNull() ?: continue
             if (!sentinels.contains(value)) {
                 val typeName = field.type.name
                 if (!typeName.contains("Provider") && !typeName.contains("DoubleCheck")) {
+                    val _ = runCatching { providerField?.set(thisObj, null) }
                     return value
                 }
             }

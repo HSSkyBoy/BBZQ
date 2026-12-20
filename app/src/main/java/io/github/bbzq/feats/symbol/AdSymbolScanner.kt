@@ -15,7 +15,10 @@ import java.lang.reflect.Modifier
 import kotlin.coroutines.Continuation
 import org.json.JSONObject
 import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.query.FindMethod
+import org.luckypray.dexkit.query.matchers.FieldMatcher
 import org.luckypray.dexkit.query.matchers.MethodMatcher
+import org.luckypray.dexkit.query.matchers.UsingFieldMatcher
 
 internal fun scanSplashAd(classLoader: ClassLoader): SymbolScanResult<SplashAdSymbols> {
     val gsonParsers = classLoader.loadClassOrNull(SPLASH_GSON_CLASS)
@@ -114,23 +117,53 @@ internal fun scanRewardAd(
     }
     // Reward display moved from the activity into RewardAdDisplay: the countdown lives in a
     // small timer model and the jump-return clock is an instance field on the display.
+    // 9.23.0 split jump resume into j() (calls SystemClock.elapsedRealtime() and consumes s0)
+    // and V() (contains "jump"), and added a second Long field (t0) for playback position.
     val displayClass = classLoader.loadClassOrNull(REWARD_DISPLAY)
-    val jumpStartField = displayClass?.declaredFields
-        ?.singleOrNull { !Modifier.isStatic(it.modifiers) && it.type == Long::class.javaObjectType }
-        ?.apply { isAccessible = true }
-    val jumpResumeMethod = if (displayClass != null && jumpStartField != null) {
-        findDeclaredMethods(bridge, classLoader) {
-            searchPackages(REWARD_PACKAGE).matcher(
-                MethodMatcher.create()
-                    .declaredClass(displayClass)
-                    .paramCount(0)
-                    .returnType(Void.TYPE)
-                    .usingStrings(REWARD_JUMP_REASON),
-            )
-        }.singleOrNull()?.apply { isAccessible = true }
-    } else {
-        null
+    val jumpResumeMethodData = displayClass?.let { owner ->
+        bridge()?.let { currentBridge ->
+            runCatching {
+                currentBridge.findMethod(
+                    FindMethod.create().searchPackages(REWARD_PACKAGE).matcher(
+                        MethodMatcher.create()
+                            .declaredClass(owner)
+                            .paramCount(0)
+                            .returnType(Void.TYPE)
+                            .addInvoke(
+                                MethodMatcher.create()
+                                    .declaredClass("android.os.SystemClock")
+                                    .name("elapsedRealtime")
+                                    .paramCount(0),
+                            ),
+                    ),
+                ).singleOrNull() ?: currentBridge.findMethod(
+                    FindMethod.create().searchPackages(REWARD_PACKAGE).matcher(
+                        MethodMatcher.create()
+                            .declaredClass(owner)
+                            .paramCount(0)
+                            .returnType(Void.TYPE)
+                            .usingStrings(REWARD_JUMP_REASON),
+                    ),
+                ).singleOrNull()
+            }.getOrNull()
+        }
     }
+    val jumpResumeMethod = jumpResumeMethodData?.let { data ->
+        runCatching { data.getMethodInstance(classLoader) }.getOrNull()
+    }?.apply { isAccessible = true }
+    val longDisplayFields = displayClass?.declaredFields
+        ?.filter { !Modifier.isStatic(it.modifiers) && it.type == Long::class.javaObjectType }
+        .orEmpty()
+    val jumpStartField = when {
+        longDisplayFields.size == 1 -> longDisplayFields.single()
+        displayClass != null && jumpResumeMethodData != null -> {
+            val longFieldNames = longDisplayFields.mapTo(HashSet()) { it.name }
+            jumpResumeMethodData.usingFields
+                .firstOrNull { it.field.declaredClassName == displayClass.name && it.field.name in longFieldNames }
+                ?.let { used -> longDisplayFields.firstOrNull { it.name == used.field.name } }
+        }
+        else -> null
+    }?.apply { isAccessible = true }
     // 9.20 起倒數計時器類遷至根包（如 rb92），優先由 RewardAdDisplay 欄位類型定位，不依賴包名
     val timerSetTotalMethod = displayClass?.declaredFields
         ?.asSequence()
@@ -214,12 +247,18 @@ private fun Class<*>.findRewardTimerSetter(name: String, parameterType: Class<*>
             (method.name == name || method.name.startsWith("$name\$"))
     }?.apply { isAccessible = true }
 
-/** Countdown model: start()/stop()/d()/e() plus b(int) that receives the total duration in ms. */
+/** Countdown model: start()/stop()/e(), d() or d(long), plus b(int) that receives the total duration in ms. */
 private fun Class<*>.findRewardTimerSetTotal(): Method? {
     fun noArgVoid(name: String) = declaredMethods.any {
         it.name == name && it.parameterCount == 0 && it.returnType == Void.TYPE && !Modifier.isStatic(it.modifiers)
     }
-    if (!listOf("start", "stop", "d", "e").all(::noArgVoid)) return null
+    val hasReset = declaredMethods.any {
+        it.name == "d" &&
+            it.returnType == Void.TYPE &&
+            !Modifier.isStatic(it.modifiers) &&
+            (it.parameterCount == 0 || it.parameterTypes.contentEquals(arrayOf(Long::class.javaPrimitiveType)))
+    }
+    if (!listOf("start", "stop", "e").all(::noArgVoid) || !hasReset) return null
     val longFields = declaredFields.count { !Modifier.isStatic(it.modifiers) && it.type == Long::class.javaPrimitiveType }
     if (longFields != 1) return null
     return declaredMethods.singleOrNull {
@@ -635,11 +674,41 @@ internal fun scanSkipVideoAdProgress(
 
 internal fun scanSkipVideoAdAutoLike(
     classLoader: ClassLoader,
+    bridge: () -> DexKitBridge?,
 ): SymbolScanResult<SkipVideoAdAutoLikeSymbols> {
-    val detailLikeInflate = classLoader.loadClassOrNull(DETAIL_LIKE_COMPONENT)
+    val detailLikeComponent = classLoader.loadClassOrNull(DETAIL_LIKE_COMPONENT)
+    val detailLikeInflate = detailLikeComponent
         ?.allMethods()
         ?.firstOrNull { it.isDetailLikeInflateMethod() }
-    val detailLikeStateOwner = classLoader.loadClassOrNull(DETAIL_LIKE_STATE_OWNER)
+    // 9.23.0 moved the state holder from KingPositionService$d to KingPositionService$c;
+    // follow LikeComponent's field type first and fall back to the legacy class name.
+    val detailLikeStateOwner = detailLikeComponent?.declaredFields
+        ?.firstOrNull { !Modifier.isStatic(it.modifiers) && it.type.name.startsWith(DETAIL_LIKE_STATE_OWNER_PREFIX) }
+        ?.type
+        ?: classLoader.loadClassOrNull(DETAIL_LIKE_STATE_OWNER)
+    val detailLikeIsLikedMethod = detailLikeStateOwner?.let { owner ->
+        findDeclaredMethods(bridge, classLoader) {
+            searchPackages(DETAIL_LIKE_PACKAGE).matcher(
+                MethodMatcher.create()
+                    .declaredClass(owner)
+                    .paramCount(0)
+                    .returnType(Boolean::class.javaPrimitiveType!!)
+                    .addUsingField(
+                        UsingFieldMatcher().field(
+                            FieldMatcher.create()
+                                .declaredClass(DETAIL_LIKE_TYPE_ENUM)
+                                .name("LIKE"),
+                        ),
+                    ),
+            )
+        }.singleOrNull()
+            ?: owner.declaredMethods.firstOrNull {
+                !Modifier.isStatic(it.modifiers) &&
+                    it.name == "c" &&
+                    it.parameterCount == 0 &&
+                    it.returnType == Boolean::class.javaPrimitiveType
+            }
+    }?.apply { isAccessible = true }
     val storyActionOwner = classLoader.loadClassOrNull(STORY_ACTION_OWNER)
     val storyWidgetClasses = listOf(STORY_LIKE_WIDGET, STORY_LANDSCAPE_LIKE_WIDGET)
         .mapNotNull { classLoader.loadClassOrNull(it) }
@@ -654,18 +723,19 @@ internal fun scanSkipVideoAdAutoLike(
     val symbols = SkipVideoAdAutoLikeSymbols(
         detailLikeInflateMethod = detailLikeInflate?.let(MethodDescriptor::of),
         detailLikeStateOwnerClassName = detailLikeStateOwner?.name,
+        detailLikeIsLikedMethod = detailLikeIsLikedMethod?.let(MethodDescriptor::of),
         storyWidgetClassNames = storyWidgetClasses.map { it.name },
         storyActionOwnerClassName = storyActionOwner?.name,
         storyBindMethods = storyBindMethods.map(MethodDescriptor::of),
         geminiLikeWidgetClassName = geminiLikeWidget?.name,
-        evidence = "detail=${detailLikeInflate != null},detailOwner=${detailLikeStateOwner != null},storyClasses=${storyWidgetClasses.size},storyOwner=${storyActionOwner != null},storyBind=${storyBindMethods.size},gemini=${geminiLikeWidget != null}",
+        evidence = "detail=${detailLikeInflate != null},detailOwner=${detailLikeStateOwner?.simpleName},detailLiked=${detailLikeIsLikedMethod?.name},storyClasses=${storyWidgetClasses.size},storyOwner=${storyActionOwner != null},storyBind=${storyBindMethods.size},gemini=${geminiLikeWidget != null}",
     )
     val hookPoints = listOf(
         childHookPoint(
             HP_SKIP_VIDEO_AD_AUTO_LIKE_DETAIL,
-            detailLikeInflate != null && detailLikeStateOwner != null,
+            detailLikeInflate != null && detailLikeStateOwner != null && detailLikeIsLikedMethod != null,
             "detail like inflate/state owner not found",
-            "inflate=${detailLikeInflate != null},owner=${detailLikeStateOwner != null}",
+            "inflate=${detailLikeInflate != null},owner=${detailLikeStateOwner?.simpleName},liked=${detailLikeIsLikedMethod?.name}",
         ),
         childHookPoint(
             HP_SKIP_VIDEO_AD_AUTO_LIKE_STORY,
@@ -843,11 +913,20 @@ private val INLINE_PROGRESS_CLASSES = setOf(
     "com.bilibili.app.comm.list.common.inline.widgetV3.InlineProgressWidgetV3",
 )
 
+private const val DETAIL_LIKE_PACKAGE =
+    "com.bilibili.ship.theseus.united.page.intro.module.kingposition"
+
 private const val DETAIL_LIKE_COMPONENT =
-    "com.bilibili.ship.theseus.united.page.intro.module.kingposition.KingPositionComponent2\$LikeComponent"
+    "$DETAIL_LIKE_PACKAGE.KingPositionComponent2\$LikeComponent"
+
+private const val DETAIL_LIKE_STATE_OWNER_PREFIX =
+    "$DETAIL_LIKE_PACKAGE.KingPositionService\$"
 
 private const val DETAIL_LIKE_STATE_OWNER =
-    "com.bilibili.ship.theseus.united.page.intro.module.kingposition.KingPositionService\$d"
+    "$DETAIL_LIKE_PACKAGE.KingPositionService\$d"
+
+private const val DETAIL_LIKE_TYPE_ENUM =
+    "$DETAIL_LIKE_PACKAGE.KingPositionType"
 
 private const val STORY_ACTION_OWNER = "com.bilibili.video.story.action.g"
 

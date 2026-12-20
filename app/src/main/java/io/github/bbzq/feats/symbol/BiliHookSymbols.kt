@@ -91,7 +91,7 @@ data class BiliHookSymbols(
         .putOpt("videoEndRecommend", videoEndRecommend?.toJson())
 
     companion object {
-        const val CACHE_SCHEMA_VERSION = 41
+        const val CACHE_SCHEMA_VERSION = 42
 
         fun fromJson(raw: String?): BiliHookSymbols? {
             if (raw.isNullOrBlank()) return null
@@ -150,7 +150,7 @@ data class BiliHookSymbols(
 }
 
 object DexKitRuleVersions {
-    const val CURRENT = 70
+    const val CURRENT = 71
 }
 
 data class HookPointStatus(

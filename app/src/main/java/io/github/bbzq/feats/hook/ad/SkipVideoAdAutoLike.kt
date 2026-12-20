@@ -22,6 +22,7 @@ internal object SkipVideoAdAutoLike {
     private val storyOwnerFields = ConcurrentHashMap<Class<*>, FieldLookup>()
     private val storyActionOwnerTypes = ConcurrentHashMap<Class<*>, Boolean>()
     @Volatile private var detailLikeStateOwnerClassName: String? = null
+    @Volatile private var detailLikeIsLikedMethod: Method? = null
     @Volatile private var storyActionOwnerClassName: String? = null
 
     fun install(env: RoamingEnv): Int {
@@ -33,6 +34,7 @@ internal object SkipVideoAdAutoLike {
         }
         if (!installed.compareAndSet(false, true)) return 0
         detailLikeStateOwnerClassName = symbols.detailLikeStateOwnerClass?.name
+        detailLikeIsLikedMethod = symbols.detailLikeIsLikedMethod
         storyActionOwnerClassName = symbols.storyActionOwnerClass?.name
         var count = 0
         count += hookDetailLikeComponent(env, symbols)
@@ -138,7 +140,11 @@ internal object SkipVideoAdAutoLike {
 
     private fun LikeCandidate.isLiked(): Boolean? =
         when (kind) {
-            LikeKind.DETAIL -> stateOwnerRef?.get()?.callMethod("c") as? Boolean
+            LikeKind.DETAIL -> stateOwnerRef?.get()?.let { owner ->
+                detailLikeIsLikedMethod?.let { method ->
+                    runCatching { method.invoke(owner) as? Boolean }.getOrNull()
+                } ?: (owner.callMethod("c") as? Boolean)
+            }
             LikeKind.STORY -> viewRef.get()?.let { view -> storyOwner(view)?.storyLikeState() }
             LikeKind.GEMINI -> viewRef.get()?.geminiLikeState()
         }

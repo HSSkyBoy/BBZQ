@@ -270,6 +270,10 @@ internal fun SettingsContentFactory.isSwitchEffectivelyEnabled(key: String, defa
             !ModuleSettings.isBlockAllComponentPoolsEnabled(prefs)
         ModuleSettings.KEY_PLAYER_CUSTOM_LONG_PRESS_SPEED_ENABLED ->
             ModuleSettings.isPlayerTripleSpeedEnabled(prefs)
+        ModuleSettings.KEY_MINE_KEEP_VIP_SPACE ->
+            prefs.getBoolean(ModuleSettings.KEY_MINE_REMOVE_VIP, false)
+        ModuleSettings.KEY_MINE_COMPONENT_WHITELIST_MODE ->
+            ModuleSettings.isCustomMineComponentHideEnabled(prefs)
         ModuleSettings.KEY_SEA_UNLOCK_SEARCH_ENABLED,
         ModuleSettings.KEY_SEA_UNLOCK_PLAY_ENABLED,
         ModuleSettings.KEY_SEA_UNLOCK_DETAIL_ENABLED,
@@ -286,17 +290,25 @@ internal fun SettingsContentFactory.activeFeatureCount(category: SettingsCategor
     val switchCount = CATEGORY_SWITCHES[category].orEmpty().count { (key, defaultValue) ->
         isSwitchEffectivelyEnabled(key, defaultValue)
     }
-    if (category != SettingsCategory.NETWORK) return switchCount
     var extra = 0
-    if (prefs.getBoolean(ModuleSettings.KEY_CDN_WIFI_ENABLED, false) &&
-        ModuleSettings.getCdnPriorityList(prefs, ModuleSettings.KEY_CDN_WIFI_PRIORITY).isNotEmpty()
-    ) {
-        extra++
-    }
-    if (prefs.getBoolean(ModuleSettings.KEY_CDN_CELLULAR_ENABLED, false) &&
-        ModuleSettings.getCdnPriorityList(prefs, ModuleSettings.KEY_CDN_CELLULAR_PRIORITY).isNotEmpty()
-    ) {
-        extra++
+    when (category) {
+        SettingsCategory.NETWORK -> {
+            if (prefs.getBoolean(ModuleSettings.KEY_CDN_WIFI_ENABLED, false) &&
+                ModuleSettings.getCdnPriorityList(prefs, ModuleSettings.KEY_CDN_WIFI_PRIORITY).isNotEmpty()
+            ) {
+                extra++
+            }
+            if (prefs.getBoolean(ModuleSettings.KEY_CDN_CELLULAR_ENABLED, false) &&
+                ModuleSettings.getCdnPriorityList(prefs, ModuleSettings.KEY_CDN_CELLULAR_PRIORITY).isNotEmpty()
+            ) {
+                extra++
+            }
+        }
+        SettingsCategory.PLAYBACK -> {
+            if (ModuleSettings.getHalfScreenQuality(prefs) != 0) extra++
+            if (ModuleSettings.getFullScreenQuality(prefs) != 0) extra++
+        }
+        else -> Unit
     }
     return switchCount + extra
 }
@@ -320,13 +332,6 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
         ModuleSettings.KEY_CUSTOM_SKIN_ENABLED to false,
         ModuleSettings.KEY_CUSTOM_FONT_SCALE_ENABLED to false,
         ModuleSettings.KEY_DIALOG_BLUR_BACKGROUND_ENABLED to true,
-        ModuleSettings.KEY_HIDE_HOME_TOP_BAR_PROMOTION_ENABLED to false,
-    ),
-    SettingsCategory.SHARE to listOf(
-        ModuleSettings.KEY_PURIFY_SHARE_ENABLED to false,
-        ModuleSettings.KEY_MINI_PROGRAM_ENABLED to false,
-        ModuleSettings.KEY_DISABLE_LONG_PRESS_COPY_ENABLED to false,
-        ModuleSettings.KEY_ENHANCE_LONG_PRESS_COPY_ENABLED to false,
     ),
     SettingsCategory.STARTUP to listOf(
         ModuleSettings.KEY_SKIP_SPLASH_AD_ENABLED to true,
@@ -334,18 +339,27 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
         ModuleSettings.KEY_BLOCK_TEENAGERS_MODE_DIALOG_ENABLED to false,
         ModuleSettings.KEY_BLOCK_UPDATE_ENABLED to false,
         ModuleSettings.KEY_RISK_CONTROL_SPOOF_ENABLED to false,
+        ModuleSettings.KEY_SKIP_REWARD_AD_ENABLED to false,
+        ModuleSettings.KEY_SKIP_MINI_GAME_REWARD_AD_ENABLED to false,
     ),
     SettingsCategory.NETWORK to listOf(
-        ModuleSettings.KEY_CUSTOM_DOWNLOAD_THREAD_ENABLED to false,
         ModuleSettings.KEY_CDN_AUDIO_INDEPENDENT to false,
         ModuleSettings.KEY_BLOCK_P2P_ENABLED to false,
+        ModuleSettings.KEY_CUSTOM_DOWNLOAD_THREAD_ENABLED to false,
         ModuleSettings.KEY_BLOCK_ALL_COMPONENT_POOLS_ENABLED to false,
         ModuleSettings.KEY_CUSTOM_COMPONENT_POOL_BLOCK_ENABLED to false,
     ),
+    SettingsCategory.SHARE to listOf(
+        ModuleSettings.KEY_PURIFY_SHARE_ENABLED to false,
+        ModuleSettings.KEY_MINI_PROGRAM_ENABLED to false,
+        ModuleSettings.KEY_DISABLE_LONG_PRESS_COPY_ENABLED to false,
+        ModuleSettings.KEY_ENHANCE_LONG_PRESS_COPY_ENABLED to false,
+    ),
     SettingsCategory.HOME to listOf(
+        ModuleSettings.KEY_HIDE_HOME_TOP_BAR_PROMOTION_ENABLED to false,
+        ModuleSettings.KEY_CUSTOM_HOME_RECOMMEND_TAB_FILTER_ENABLED to false,
         ModuleSettings.KEY_HOME_RECOMMEND_PRELOAD_ENABLED to false,
         ModuleSettings.KEY_CUSTOM_HOME_RECOMMEND_FILTER_ENABLED to false,
-        ModuleSettings.KEY_CUSTOM_HOME_RECOMMEND_TAB_FILTER_ENABLED to false,
         ModuleSettings.KEY_HIDE_ALL_HOME_COMPONENTS_ENABLED to false,
         ModuleSettings.KEY_CUSTOM_HOME_COMPONENT_HIDE_ENABLED to false,
     ),
@@ -356,14 +370,6 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
         ModuleSettings.KEY_SEARCH_RESULT_AD_BLOCK_ENABLED to false,
     ),
     SettingsCategory.PLAYBACK to listOf(
-        ModuleSettings.KEY_BLOCK_VIDEO_DETAIL_BANNER_AD_ENABLED to false,
-        ModuleSettings.KEY_BLOCK_CHRONOS_PROMOTION_ENABLED to false,
-        ModuleSettings.KEY_BLOCK_ACTIVITY_META_STICKER_ENABLED to false,
-        ModuleSettings.KEY_BLOCK_PGC_ACTIVITY_POPUP_ENABLED to false,
-        ModuleSettings.KEY_PURIFY_VIDEO_MENTION_ENABLED to false,
-        ModuleSettings.KEY_BLOCK_AI_DECLARED_VIDEO_ENABLED to false,
-        ModuleSettings.KEY_SKIP_REWARD_AD_ENABLED to false,
-        ModuleSettings.KEY_SKIP_MINI_GAME_REWARD_AD_ENABLED to false,
         ModuleSettings.KEY_PLAYER_TRANSPARENT_STATUS_BAR_ENABLED to false,
         ModuleSettings.KEY_HIDE_PLAYER_PORTRAIT_CONTROL_ENABLED to false,
         ModuleSettings.KEY_SPLIT_SCREEN_FULLSCREEN_ENABLED to false,
@@ -374,24 +380,17 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
         ModuleSettings.KEY_PLAYER_TRIPLE_SPEED_ENABLED to false,
         ModuleSettings.KEY_PLAYER_LONG_PRESS_SPEED_LOCK_ENABLED to false,
         ModuleSettings.KEY_PLAYER_CUSTOM_LONG_PRESS_SPEED_ENABLED to false,
+        ModuleSettings.KEY_BLOCK_VIDEO_DETAIL_BANNER_AD_ENABLED to false,
+        ModuleSettings.KEY_BLOCK_CHRONOS_PROMOTION_ENABLED to false,
+        ModuleSettings.KEY_BLOCK_ACTIVITY_META_STICKER_ENABLED to false,
+        ModuleSettings.KEY_BLOCK_PGC_ACTIVITY_POPUP_ENABLED to false,
+        ModuleSettings.KEY_PURIFY_VIDEO_MENTION_ENABLED to false,
+        ModuleSettings.KEY_BLOCK_AI_DECLARED_VIDEO_ENABLED to false,
         ModuleSettings.KEY_CUSTOM_VIDEO_DETAIL_RELATE_FILTER_ENABLED to false,
         ModuleSettings.KEY_DISABLE_HALF_END_PAGE to false,
         ModuleSettings.KEY_DISABLE_ALL_END_PAGE to false,
         ModuleSettings.KEY_AUTO_LIKE_VIDEO_DETAIL_ENABLED to false,
         ModuleSettings.KEY_SHARE_REDIRECT_TO_OVERFLOW_ENABLED to false,
-    ),
-    SettingsCategory.STORY to listOf(
-        ModuleSettings.KEY_STORY_VIDEO_DEFAULT_LAUNCH_ENABLED to false,
-        ModuleSettings.KEY_STORY_VIDEO_AS_DETAIL_ENABLED to false,
-        ModuleSettings.KEY_STORY_VIDEO_IMMERSIVE_FULLSCREEN_ENABLED to false,
-        ModuleSettings.KEY_STORY_VIDEO_KEEP_DANMAKU_ON_COMMENT_ENABLED to false,
-        ModuleSettings.KEY_PURIFY_STORY_VIDEO_AD_ENABLED to false,
-    ),
-    SettingsCategory.LIVE to listOf(
-        ModuleSettings.KEY_BLOCK_LIVE_RESERVATION_ENABLED to false,
-        ModuleSettings.KEY_BLOCK_LIVE_ROOM_QOE_POPUP_ENABLED to false,
-        ModuleSettings.KEY_REMOVE_LIVE_ROOM_BLUR_MASK_ENABLED to false,
-        ModuleSettings.KEY_DISABLE_LIVE_ROOM_VERTICAL_SWIPE_ENABLED to false,
     ),
     SettingsCategory.COMMENT to listOf(
         ModuleSettings.KEY_COMMENT_KEYWORD_FILTER_ENABLED to false,
@@ -401,28 +400,43 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
         ModuleSettings.KEY_COMMENT_AI_NOTICE_ENABLED to false,
         ModuleSettings.KEY_COMMENT_MIN_LEVEL_ENABLED to false,
         ModuleSettings.KEY_COMMENT_DISABLE to false,
-        ModuleSettings.KEY_COMMENT_NO_QUICK_REPLY to false,
+        ModuleSettings.KEY_COMMENT_NO_OPERATION to false,
+        ModuleSettings.KEY_COMMENT_NO_HOTSPOT to false,
         ModuleSettings.KEY_COMMENT_NO_VOTE to false,
         ModuleSettings.KEY_COMMENT_NO_FOLLOW to false,
         ModuleSettings.KEY_COMMENT_NO_SEARCH to false,
         ModuleSettings.KEY_COMMENT_NO_EMPTY_PAGE to false,
         ModuleSettings.KEY_COMMENT_NO_QOE to false,
-        ModuleSettings.KEY_COMMENT_NO_OPERATION to false,
+        ModuleSettings.KEY_COMMENT_NO_QUICK_REPLY to false,
         ModuleSettings.KEY_UNLOCK_COMMENT_GIF_ENABLED to false,
-        ModuleSettings.KEY_COMMENT_NO_HOTSPOT to false,
+    ),
+    SettingsCategory.STORY to listOf(
+        ModuleSettings.KEY_STORY_VIDEO_DEFAULT_LAUNCH_ENABLED to false,
+        ModuleSettings.KEY_STORY_VIDEO_AS_DETAIL_ENABLED to false,
+        ModuleSettings.KEY_STORY_VIDEO_IMMERSIVE_FULLSCREEN_ENABLED to false,
+        ModuleSettings.KEY_STORY_VIDEO_KEEP_DANMAKU_ON_COMMENT_ENABLED to false,
+        ModuleSettings.KEY_PURIFY_STORY_VIDEO_AD_ENABLED to false,
+    ),
+    SettingsCategory.LIVE to listOf(
+        ModuleSettings.KEY_REMOVE_LIVE_ROOM_BLUR_MASK_ENABLED to false,
+        ModuleSettings.KEY_DISABLE_LIVE_ROOM_VERTICAL_SWIPE_ENABLED to false,
+        ModuleSettings.KEY_BLOCK_LIVE_ROOM_QOE_POPUP_ENABLED to false,
+        ModuleSettings.KEY_BLOCK_LIVE_RESERVATION_ENABLED to false,
     ),
     SettingsCategory.DYNAMIC to listOf(
         ModuleSettings.KEY_DYNAMIC_PREFERRED_VIDEO_TAB_ENABLED to false,
         ModuleSettings.KEY_DYNAMIC_REMOVE_CITY_TAB_ENABLED to false,
         ModuleSettings.KEY_DYNAMIC_REMOVE_SCHOOL_TAB_ENABLED to false,
+        ModuleSettings.KEY_DYNAMIC_FORCE_OLD_TAB_ENABLED to false,
         ModuleSettings.KEY_DYNAMIC_KEYWORD_FILTER_ENABLED to false,
     ),
     SettingsCategory.MINE to listOf(
         ModuleSettings.KEY_MINE_REMOVE_VIP to false,
         ModuleSettings.KEY_MINE_KEEP_VIP_SPACE to false,
         ModuleSettings.KEY_CUSTOM_MINE_COMPONENT_HIDE_ENABLED to false,
-        ModuleSettings.KEY_FULL_NUMBER_FORMAT_ENABLED to false,
+        ModuleSettings.KEY_MINE_COMPONENT_WHITELIST_MODE to false,
         ModuleSettings.KEY_SPACE_FIX_ENABLED to false,
+        ModuleSettings.KEY_FULL_NUMBER_FORMAT_ENABLED to false,
     ),
 )
 

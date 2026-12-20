@@ -17,13 +17,6 @@ internal enum class SettingsCategory(
         R.drawable.ic_category_appearance,
         general = true,
     ),
-    SHARE(
-        SettingsActivity.PAGE_CATEGORY_SHARE,
-        R.string.category_share_title,
-        R.string.category_share_summary,
-        R.drawable.ic_category_share,
-        general = true,
-    ),
     STARTUP(
         SettingsActivity.PAGE_CATEGORY_STARTUP,
         R.string.category_startup_title,
@@ -36,6 +29,13 @@ internal enum class SettingsCategory(
         R.string.category_network_title,
         R.string.category_network_summary,
         R.drawable.ic_category_network,
+        general = true,
+    ),
+    SHARE(
+        SettingsActivity.PAGE_CATEGORY_SHARE,
+        R.string.category_share_title,
+        R.string.category_share_summary,
+        R.drawable.ic_category_share,
         general = true,
     ),
     HOME(
@@ -59,6 +59,13 @@ internal enum class SettingsCategory(
         R.drawable.ic_category_playback,
         general = false,
     ),
+    COMMENT(
+        SettingsActivity.PAGE_CATEGORY_COMMENT,
+        R.string.category_comment_title,
+        R.string.category_comment_summary,
+        R.drawable.ic_category_comment,
+        general = false,
+    ),
     STORY(
         SettingsActivity.PAGE_CATEGORY_STORY,
         R.string.category_story_title,
@@ -71,13 +78,6 @@ internal enum class SettingsCategory(
         R.string.category_live_title,
         R.string.category_live_summary,
         R.drawable.ic_category_live,
-        general = false,
-    ),
-    COMMENT(
-        SettingsActivity.PAGE_CATEGORY_COMMENT,
-        R.string.category_comment_title,
-        R.string.category_comment_summary,
-        R.drawable.ic_category_comment,
         general = false,
     ),
     DYNAMIC(

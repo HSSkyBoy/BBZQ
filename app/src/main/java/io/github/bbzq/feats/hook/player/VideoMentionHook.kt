@@ -179,9 +179,16 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
             "com.bilibili.biligame.videocard.GameVideoMentionedHeaderComponent",
             "com.bilibili.biligame.videocard.StreamerVideoMentionedComponent",
         )
+        val compClasses = buildList {
+            compNames.forEach { className ->
+                classLoader.findClassOrNull(className)?.let(::add)
+            }
+            if (none { it.name == STREAMER_VIDEO_MENTIONED_CLASS }) {
+                resolveObfuscatedStreamerMentionedComponent()?.let(::add)
+            }
+        }.distinctBy { it.name }
 
-        compNames.forEach { className ->
-            val compClass = classLoader.findClassOrNull(className) ?: return@forEach
+        compClasses.forEach { compClass ->
             compClass.declaredMethods.filter {
                 !Modifier.isStatic(it.modifiers) && (it.name == "bindToView" || it.name == "createViewEntry")
             }.forEach { method ->
@@ -200,6 +207,18 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
         log("startHook: VideoMentionHook GameVideoMentioned components hook count=$count")
         return count
     }
+
+    /** 9.23.0 obfuscates StreamerVideoMentionedComponent to a root-package class while its bindToView lambda keeps the original name. */
+    private fun resolveObfuscatedStreamerMentionedComponent(): Class<*>? =
+        STREAMER_VIDEO_MENTIONED_LAMBDA_SUFFIXES.firstNotNullOfOrNull { suffix ->
+            classLoader.findClassOrNull(STREAMER_VIDEO_MENTIONED_CLASS + suffix)
+                ?.declaredFields
+                ?.firstOrNull { !Modifier.isStatic(it.modifiers) && it.name == "this\$0" }
+                ?.type
+                ?.takeIf { type ->
+                    type.declaredMethods.any { it.name == "bindToView" || it.name == "createViewEntry" }
+                }
+        }
 
     private fun installSeedVideoMentionedBlock(): Int {
         // The seed card and its header are obfuscated UIComponents; match them by their component methods.
@@ -231,6 +250,7 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     private fun installDialogBlock(): Int {
         var count = 0
+        val unit = resolveKotlinUnit()
         DIALOG_SERVICE_CLASSES.forEach { className ->
             val dialogClass = classLoader.findClassOrNull(className) ?: return@forEach
             // showDialog() is obfuscated in newer builds; its coroutine lambdas keep the original name.
@@ -245,6 +265,7 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
                     !Modifier.isStatic(it.modifiers) && it.parameterCount == 0 && it.returnType == Void.TYPE
                 }.let { if (it.size == 1) it else emptyList() }
             }
+            var serviceHooked = 0
             showMethods.forEach { method ->
                 if (env.hookBefore(method) { param ->
                         if (!ModuleSettings.isPurifyVideoMentionEnabled(prefs)) return@hookBefore
@@ -252,9 +273,29 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
                         param.result = null
                     }
                 ) {
-                    count++
+                    serviceHooked++
                 }
             }
+            // 9.23.0+ passes parameters into obfuscated showDialog launchers; intercept the named coroutine lambda directly.
+            if (serviceHooked == 0 && unit != null) {
+                SHOW_DIALOG_LAMBDA_SUFFIXES.forEach { suffix ->
+                    val lambdaClass = classLoader.findClassOrNull("${dialogClass.name}$suffix") ?: return@forEach
+                    val invokeSuspend = lambdaClass.declaredMethods.firstOrNull {
+                        !Modifier.isStatic(it.modifiers) &&
+                            it.name == "invokeSuspend" &&
+                            it.parameterTypes.contentEquals(arrayOf(Any::class.java))
+                    } ?: return@forEach
+                    if (env.hookBefore(invokeSuspend) { param ->
+                            if (!ModuleSettings.isPurifyVideoMentionEnabled(prefs)) return@hookBefore
+                            logBlocked("${lambdaClass.simpleName}.invokeSuspend")
+                            param.result = unit
+                        }
+                    ) {
+                        serviceHooked++
+                    }
+                }
+            }
+            count += serviceHooked
         }
 
         log("startHook: VideoMentionHook VideoMentionedDialogService hook count=$count")
@@ -338,6 +379,14 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
         private val DIALOG_SERVICE_CLASSES = listOf(
             "com.bilibili.ship.theseus.ugc.intro.videomentioned.dialog.VideoMentionedDialogService",
             "com.bilibili.ship.theseus2.ugc.intro.videomentioned.dialog.VideoMentionedDialogService",
+        )
+        private const val STREAMER_VIDEO_MENTIONED_CLASS =
+            "com.bilibili.biligame.videocard.StreamerVideoMentionedComponent"
+        private val STREAMER_VIDEO_MENTIONED_LAMBDA_SUFFIXES = listOf(
+            "\$bindToView\$2\$1\$1\$1",
+            "\$bindToView\$2\$1\$1",
+            "\$bindToView\$2\$1",
+            "\$bindToView\$2",
         )
         private val SHOW_DIALOG_LAMBDA_SUFFIXES = listOf(
             "\$showDialog\$1",

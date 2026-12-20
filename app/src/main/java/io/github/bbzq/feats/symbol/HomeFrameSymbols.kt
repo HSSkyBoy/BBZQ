@@ -9,6 +9,9 @@ import java.lang.reflect.Type
 import java.lang.reflect.WildcardType
 import org.json.JSONArray
 import org.json.JSONObject
+import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.query.FindMethod
+import org.luckypray.dexkit.query.matchers.MethodMatcher
 
 data class HomeFrameSymbols(
     val constructors: List<ConstructorDescriptor>,
@@ -61,7 +64,10 @@ data class RestoredHomeFrameSymbols(
     val itemFields: Map<String, Field>,
 )
 
-internal fun locateHomeFrameSymbols(loader: ClassLoader): HomeFrameSymbols? {
+internal fun locateHomeFrameSymbols(
+    loader: ClassLoader,
+    bridge: () -> DexKitBridge? = { null },
+): HomeFrameSymbols? {
     val viewModel = loader.loadClassOrNull("tv.danmaku.bili.khome.vm.HomeFrameViewModel") ?: return null
     val serializer = loader.loadClassOrNull("kotlinx.serialization.KSerializer") ?: return null
     val descriptor = loader.loadClassOrNull("kotlinx.serialization.descriptors.SerialDescriptor") ?: return null
@@ -94,7 +100,20 @@ internal fun locateHomeFrameSymbols(loader: ClassLoader): HomeFrameSymbols? {
     }
     val data = candidates.filter(::isHomeFrameHostClass).mapNotNull { owner ->
         shape(owner)?.takeIf { it.first == "tv.danmaku.bili.khomeapi.frame.HomeTabData" }?.let { owner to it.second }
-    }.singleOrNull() ?: return null
+    }.singleOrNull() ?: bridge()?.let { currentBridge ->
+        runCatching {
+            currentBridge.findMethod(
+                FindMethod.create().matcher(
+                    MethodMatcher.create().usingStrings("tv.danmaku.bili.khomeapi.frame.HomeTabData"),
+                ),
+            ).mapNotNull { data ->
+                val outerName = data.declaredClassName.substringBefore('$')
+                loader.loadClassOrNull(outerName)
+            }.distinctBy { it.name }.mapNotNull { owner ->
+                shape(owner)?.takeIf { it.first == "tv.danmaku.bili.khomeapi.frame.HomeTabData" }?.let { owner to it.second }
+            }.singleOrNull()
+        }.getOrNull()
+    } ?: return null
     val dataFields = homeFrameFields(data.first, data.second) ?: return null
     val lists = listOf("tab", "bottom").associateWith { name ->
         dataFields[name]?.takeIf { List::class.java.isAssignableFrom(it.type) } ?: return null
