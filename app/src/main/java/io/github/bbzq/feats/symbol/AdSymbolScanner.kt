@@ -709,13 +709,17 @@ internal fun scanSkipVideoAdAutoLike(
                     it.returnType == Boolean::class.javaPrimitiveType
             }
     }?.apply { isAccessible = true }
-    val storyActionOwner = classLoader.loadClassOrNull(STORY_ACTION_OWNER)
     val storyWidgetClasses = listOf(STORY_LIKE_WIDGET, STORY_LANDSCAPE_LIKE_WIDGET)
         .mapNotNull { classLoader.loadClassOrNull(it) }
         .distinctBy { it.name }
     val storyBindMethods = storyWidgetClasses
         .flatMap { type -> type.allMethods().filter { it.isStoryBindMethod() } }
         .distinctBy(Method::toGenericString)
+    val storyActionOwner = storyBindMethods
+        .firstOrNull()
+        ?.parameterTypes
+        ?.firstOrNull()
+        ?: classLoader.loadClassOrNull(STORY_ACTION_OWNER)?.takeIf { it.isStoryActionOwnerType() }
     val geminiLikeWidget = classLoader.loadClassOrNull(GEMINI_PLAYER_LIKE_WIDGET)
     if (detailLikeInflate == null && storyWidgetClasses.isEmpty() && geminiLikeWidget == null) {
         return SymbolScanResult.Missing("skip video ad auto-like hook points not found")
@@ -762,7 +766,6 @@ private fun Method.isStoryBindMethod(): Boolean =
         parameterTypes[0].isStoryActionOwnerType()
 
 private fun Class<*>.isStoryActionOwnerType(): Boolean {
-    if (name == STORY_ACTION_OWNER) return true
     val methods = allMethods().toList()
     return methods.any {
         it.name == "getData" && it.parameterCount == 0

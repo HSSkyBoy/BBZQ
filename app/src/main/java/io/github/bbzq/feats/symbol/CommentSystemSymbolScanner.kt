@@ -1038,6 +1038,7 @@ private val COMMENT_SUBJECT_DESC_CLASSES = arrayOf(
 
 private val COMMENT_MAIN_LIST_OBSERVERS = arrayOf(
     "com.bapis.bilibili.main.community.reply.v1.ReplyMossKtxKt\$suspendMainList\$\$inlined\$suspendCall\$1",
+    "com.bapis.bilibili.main.community.reply.v1.KReplyMoss\$mainList\$\$inlined\$suspendCall\$1",
     "com.bapis.bilibili.main.community.reply.v1.KReplyMoss\$mainList\$\$inlined\$suspendCall\$2",
 )
 

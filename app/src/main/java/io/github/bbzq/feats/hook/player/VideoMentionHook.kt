@@ -184,7 +184,10 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 classLoader.findClassOrNull(className)?.let(::add)
             }
             if (none { it.name == STREAMER_VIDEO_MENTIONED_CLASS }) {
-                resolveObfuscatedStreamerMentionedComponent()?.let(::add)
+                resolveObfuscatedMentionedComponent(STREAMER_VIDEO_MENTIONED_CLASS)?.let(::add)
+            }
+            if (none { it.name == PREDICTION_VIDEO_MENTIONED_CLASS }) {
+                resolveObfuscatedMentionedComponent(PREDICTION_VIDEO_MENTIONED_CLASS)?.let(::add)
             }
         }.distinctBy { it.name }
 
@@ -208,10 +211,13 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
         return count
     }
 
-    /** 9.23.0 obfuscates StreamerVideoMentionedComponent to a root-package class while its bindToView lambda keeps the original name. */
-    private fun resolveObfuscatedStreamerMentionedComponent(): Class<*>? =
-        STREAMER_VIDEO_MENTIONED_LAMBDA_SUFFIXES.firstNotNullOfOrNull { suffix ->
-            classLoader.findClassOrNull(STREAMER_VIDEO_MENTIONED_CLASS + suffix)
+    /** 9.23.0+ obfuscates mentioned UIComponents to root-package classes while their bindToView lambdas keep the original names. */
+    private fun resolveObfuscatedMentionedComponent(
+        baseClassName: String,
+        lambdaSuffixes: List<String> = MENTIONED_COMPONENT_LAMBDA_SUFFIXES,
+    ): Class<*>? =
+        lambdaSuffixes.firstNotNullOfOrNull { suffix ->
+            classLoader.findClassOrNull(baseClassName + suffix)
                 ?.declaredFields
                 ?.firstOrNull { !Modifier.isStatic(it.modifiers) && it.name == "this\$0" }
                 ?.type
@@ -222,7 +228,11 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     private fun installSeedVideoMentionedBlock(): Int {
         // The seed card and its header are obfuscated UIComponents; match them by their component methods.
-        val seedMethods = ('a'..'z').mapNotNull { classLoader.findClassOrNull("$SEED_PACKAGE.$it") }
+        val seedClasses = buildList {
+            ('a'..'z').mapNotNull { classLoader.findClassOrNull("$SEED_PACKAGE.$it") }.forEach(::add)
+            resolveObfuscatedMentionedComponent(SEED_VIDEO_MENTIONED_CLASS)?.let(::add)
+        }.distinctBy { it.name }
+        val seedMethods = seedClasses
             .map { type ->
                 type.declaredMethods.filter {
                     !Modifier.isStatic(it.modifiers) && (it.name == "bindToView" || it.name == "createViewEntry")
@@ -382,7 +392,11 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
         )
         private const val STREAMER_VIDEO_MENTIONED_CLASS =
             "com.bilibili.biligame.videocard.StreamerVideoMentionedComponent"
-        private val STREAMER_VIDEO_MENTIONED_LAMBDA_SUFFIXES = listOf(
+        private const val PREDICTION_VIDEO_MENTIONED_CLASS =
+            "com.bilibili.ship.theseus.ugc.intro.videomentioned.prediction.PredictionVideoMentionedComponent"
+        private const val SEED_VIDEO_MENTIONED_CLASS =
+            "com.bilibili.ship.theseus.united.page.intro.module.videomentioned.seed.SeedVideoMentionedComponent"
+        private val MENTIONED_COMPONENT_LAMBDA_SUFFIXES = listOf(
             "\$bindToView\$2\$1\$1\$1",
             "\$bindToView\$2\$1\$1",
             "\$bindToView\$2\$1",

@@ -150,7 +150,7 @@ data class BiliHookSymbols(
 }
 
 object DexKitRuleVersions {
-    const val CURRENT = 71
+    const val CURRENT = 72
 }
 
 data class HookPointStatus(

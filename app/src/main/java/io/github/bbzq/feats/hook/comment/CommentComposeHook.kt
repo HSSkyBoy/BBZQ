@@ -33,7 +33,7 @@ internal fun RoamingEnv.hookComposeComments(): Int {
         val action = classLoader.findClassOrNull("kntr.common.comment.card.action.CardAction")
         val types = action?.let(CommentComposePolicy::quickReplyTypes).orEmpty()
         if (action != null && types.isNotEmpty()) {
-            (listOf("CardStore") + ('a'..'z').map(Char::toString)).mapNotNull {
+            (listOf("EagerCardStateEngine", "OnDemandCardStateEngine", "CardStore") + ('a'..'z').map(Char::toString)).mapNotNull {
                 classLoader.findClassOrNull("kntr.common.comment.card.store.$it")
             }.flatMap { owner ->
                 owner.declaredMethods.filter {
