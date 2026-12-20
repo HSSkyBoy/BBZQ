@@ -55,7 +55,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
 
         private val mainHandler = Handler(Looper.getMainLooper())
-        private val coverFetchExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        private val coverFetchExecutor = io.github.bbzq.feats.BbzqExecutors.newFixedDaemonPool("BBZQ-CoverFetch", 2)
 
         private const val MAX_COVER_DIM = 720
 

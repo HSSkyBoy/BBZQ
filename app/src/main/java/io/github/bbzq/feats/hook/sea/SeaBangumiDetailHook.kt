@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
+import io.github.bbzq.feats.BbzqExecutors
 import io.github.bbzq.feats.ResolverRegion
 import io.github.bbzq.feats.ResolverServer
 import io.github.bbzq.feats.ResolverServers
@@ -22,7 +23,6 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 
 /**
  * Lets the host's season detail page load for region-limited bangumi:
@@ -35,7 +35,7 @@ import java.util.concurrent.Executors
  *    - `bilibili.pgc.gateway.view.v1.View/SeasonSectionsForCache`
  */
 class SeaBangumiDetailHook(env: RoamingEnv) : BaseRoamingHook(env) {
-    private val executor by lazy { Executors.newCachedThreadPool() }
+    private val executor by lazy { BbzqExecutors.newBoundedDaemonPool("BBZQ-SeaDetail", 6) }
     private var interceptorClass: Class<*>? = null
     private var httpUrlClass: Class<*>? = null
 
@@ -53,11 +53,13 @@ class SeaBangumiDetailHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
         // 1. OkHttp Interceptor
         val builderClass = classLoader.findClassOrNull(CLIENT_BUILDER)
-        interceptorClass = classLoader.findClassOrNull(INTERCEPTOR)
-        httpUrlClass = classLoader.findClassOrNull(HTTP_URL)
+        val interceptorType = classLoader.findClassOrNull(INTERCEPTOR)
+        val urlType = classLoader.findClassOrNull(HTTP_URL)
+        interceptorClass = interceptorType
+        httpUrlClass = urlType
         val build = builderClass?.declaredMethods?.firstOrNull { it.name == "build" && it.parameterCount == 0 }
-        if (build != null && interceptorClass != null && httpUrlClass != null) {
-            val interceptor = createInterceptor(interceptorClass!!)
+        if (build != null && interceptorType != null && urlType != null) {
+            val interceptor = createInterceptor(interceptorType)
             env.hookBefore(build) { param ->
                 val builder = param.thisObject ?: return@hookBefore
                 val installedInterceptors = builder.callMethod("interceptors") as? List<*> ?: return@hookBefore
@@ -513,7 +515,7 @@ class SeaBangumiDetailHook(env: RoamingEnv) : BaseRoamingHook(env) {
         return null
     }
 
-    private fun parseUrl(value: String): Any? = httpUrlClass!!.callStaticMethod("parse", value)
+    private fun parseUrl(value: String): Any? = httpUrlClass?.callStaticMethod("parse", value)
 
     private companion object {
         const val CLIENT_BUILDER = "okhttp3.OkHttpClient\$Builder"

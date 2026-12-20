@@ -6,6 +6,7 @@ import android.util.Base64
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.AppSignature
 import io.github.bbzq.feats.BaseRoamingHook
+import io.github.bbzq.feats.BbzqExecutors
 import io.github.bbzq.feats.ResolverRegion
 import io.github.bbzq.feats.ResolverServer
 import io.github.bbzq.feats.ResolverServers
@@ -35,7 +36,7 @@ import org.json.JSONObject
  * Regional search prioritizes HK / TW, passing standard `area=hk` or `area=tw` parameters.
  */
 class SeaBangumiSearchHook(env: RoamingEnv) : BaseRoamingHook(env) {
-    private val executor by lazy { Executors.newCachedThreadPool() }
+    private val executor by lazy { BbzqExecutors.newBoundedDaemonPool("BBZQ-SeaSearch", 6) }
 
     override fun startHook() {
         if (env.processName != env.packageName) return

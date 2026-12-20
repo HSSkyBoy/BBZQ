@@ -65,14 +65,14 @@ internal fun scanRewardAd(
     val activityCount = listOfNotNull(activityOnCreate, activityOnResume, activityOnStop).size
 
     val headerClass = classLoader.loadClassOrNull(REWARD_HEADER_VIEW)
-    val headerSetTotalTime = headerClass?.findRewardTimerSetter("setTotalTime", Int::class.javaPrimitiveType!!)
-    val headerSetElapsedTime = headerClass?.findRewardTimerSetter("setElapsedTime", Long::class.javaPrimitiveType!!)
+    val headerSetTotalTime = headerClass?.findRewardTimerSetter("setTotalTime", java.lang.Integer.TYPE)
+    val headerSetElapsedTime = headerClass?.findRewardTimerSetter("setElapsedTime", java.lang.Long.TYPE)
     val headerStartTimer = headerClass?.findMethod("startTimer", Void.TYPE)
     val headerCount = listOfNotNull(headerSetTotalTime, headerSetElapsedTime, headerStartTimer).size
 
     val countDownClass = classLoader.loadClassOrNull(REWARD_COUNT_DOWN_TEXT_VIEW)
-    val countDownSetTotalTime = countDownClass?.findRewardTimerSetter("setTotalTime", Int::class.javaPrimitiveType!!)
-    val countDownSetElapsedTime = countDownClass?.findRewardTimerSetter("setElapsedTime", Long::class.javaPrimitiveType!!)
+    val countDownSetTotalTime = countDownClass?.findRewardTimerSetter("setTotalTime", java.lang.Integer.TYPE)
+    val countDownSetElapsedTime = countDownClass?.findRewardTimerSetter("setElapsedTime", java.lang.Long.TYPE)
     val countDownCount = listOfNotNull(countDownSetTotalTime, countDownSetElapsedTime).size
 
     val miniGameRewardClass = classLoader.loadClassOrNull(REWARD_MINI_GAME_ABILITY)
@@ -692,7 +692,7 @@ internal fun scanSkipVideoAdAutoLike(
                 MethodMatcher.create()
                     .declaredClass(owner)
                     .paramCount(0)
-                    .returnType(Boolean::class.javaPrimitiveType!!)
+                    .returnType(java.lang.Boolean.TYPE)
                     .addUsingField(
                         UsingFieldMatcher().field(
                             FieldMatcher.create()

@@ -21,10 +21,10 @@ import android.widget.TextView
 import android.widget.Toast
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.R
+import io.github.bbzq.feats.BbzqExecutors
 import io.github.bbzq.feats.hook.network.CustomCdnProcessor
 import io.github.bbzq.ui.settings.dp
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -34,15 +34,15 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
-data class CdnSpeedResult(
+class CdnSpeedResult(
     val name: String,
     val host: String,
-    var pingMs: Long = -1,
-    var speedMb: Double = -1.0,
-    var speedKbps: Long = -1,
-    var statusText: String = "等待中",
-    var isDone: Boolean = false,
-    var isRunning: Boolean = false,
+    @Volatile var pingMs: Long = -1,
+    @Volatile var speedMb: Double = -1.0,
+    @Volatile var speedKbps: Long = -1,
+    @Volatile var statusText: String = "等待中",
+    @Volatile var isDone: Boolean = false,
+    @Volatile var isRunning: Boolean = false,
 )
 
 class CdnSpeedTestDialog(
@@ -51,7 +51,8 @@ class CdnSpeedTestDialog(
     private val onApplied: () -> Unit,
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var executor: ExecutorService? = null
+    @Volatile private var coordinatorThread: Thread? = null
+    @Volatile private var executor: ExecutorService? = null
     private val isCancelled = AtomicBoolean(false)
 
     private var alertDialog: AlertDialog? = null
@@ -372,6 +373,9 @@ class CdnSpeedTestDialog(
 
     private fun stopSpeedTest() {
         isCancelled.set(true)
+        mainHandler.removeCallbacksAndMessages(null)
+        coordinatorThread?.interrupt()
+        coordinatorThread = null
         val _ = runCatching {
             executor?.shutdownNow()
         }
@@ -391,43 +395,50 @@ class CdnSpeedTestDialog(
         val sizeMb = ModuleSettings.getCdnSpeedTestSizeMb(prefs)
         val warmupMb = ModuleSettings.getCdnSpeedTestWarmupMb(prefs)
         val cooldownSec = ModuleSettings.getCdnSpeedTestCooldownSec(prefs)
+        val testingItems = ArrayList(items)
 
-        val pool = if (isParallel) {
-            Executors.newFixedThreadPool(minOf(items.size, 16))
-        } else {
-            Executors.newSingleThreadExecutor()
+        fun postUiUpdate() {
+            if (isCancelled.get() || alertDialog?.isShowing != true) return
+            mainHandler.post {
+                if (isCancelled.get() || alertDialog?.isShowing != true) return@post
+                adapter.notifyDataSetChanged()
+            }
         }
-        executor = pool
 
-        pool.execute {
+        val coordinator = Thread({
             val sampleMediaUrl = fetchSamplePlayUrl()
-            val testingItems = ArrayList(items)
+            if (isCancelled.get()) return@Thread
 
             if (isParallel) {
-                val latch = CountDownLatch(testingItems.size)
-                for (item in testingItems) {
-                    if (isCancelled.get()) break
-                    pool.execute {
-                        try {
-                            if (!isCancelled.get()) {
-                                item.isRunning = true
-                                mainHandler.post { adapter.notifyDataSetChanged() }
-                                testEndpoint(item, sampleMediaUrl, sizeMb, warmupMb)
-                                mainHandler.post { adapter.notifyDataSetChanged() }
-                            }
-                        } finally {
-                            latch.countDown()
+                val pool = Executors.newFixedThreadPool(
+                    testingItems.size.coerceIn(1, 16),
+                    BbzqExecutors.daemonFactory("BBZQ-CdnSpeedWorker"),
+                )
+                executor = pool
+                try {
+                    for (item in testingItems) {
+                        if (isCancelled.get()) break
+                        pool.execute {
+                            if (isCancelled.get()) return@execute
+                            item.isRunning = true
+                            postUiUpdate()
+                            testEndpoint(item, sampleMediaUrl, sizeMb, warmupMb)
+                            postUiUpdate()
                         }
                     }
+                    pool.shutdown()
+                    val _ = runCatching { pool.awaitTermination(60, TimeUnit.SECONDS) }
+                } finally {
+                    pool.shutdownNow()
+                    if (executor === pool) executor = null
                 }
-                val _ = runCatching { latch.await(60, TimeUnit.SECONDS) }
             } else {
                 for (item in testingItems) {
                     if (isCancelled.get()) break
                     item.isRunning = true
-                    mainHandler.post { adapter.notifyDataSetChanged() }
+                    postUiUpdate()
                     testEndpoint(item, sampleMediaUrl, sizeMb, warmupMb)
-                    mainHandler.post { adapter.notifyDataSetChanged() }
+                    postUiUpdate()
 
                     if (cooldownSec > 0 && !isCancelled.get()) {
                         val _ = runCatching { Thread.sleep(cooldownSec * 1000L) }
@@ -435,8 +446,9 @@ class CdnSpeedTestDialog(
                 }
             }
 
-            if (!isCancelled.get()) {
+            if (!isCancelled.get() && alertDialog?.isShowing == true) {
                 mainHandler.post {
+                    if (isCancelled.get() || alertDialog?.isShowing != true) return@post
                     sortItems()
                     val best = items.firstOrNull { it.speedMb > 0 }
                     if (best != null) {
@@ -452,7 +464,11 @@ class CdnSpeedTestDialog(
                     adapter.notifyDataSetChanged()
                 }
             }
+        }, "BBZQ-CdnSpeedCoordinator").apply {
+            isDaemon = true
         }
+        coordinatorThread = coordinator
+        coordinator.start()
     }
 
     private fun sortItems() {
@@ -578,9 +594,7 @@ class CdnSpeedTestDialog(
                     .header("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.2 Safari/605.1.15")
                     .header("Referer", "https://www.bilibili.com/")
                     .build()
-                val response = client.newCall(req).execute()
-                val jsonStr = response.body.string()
-                response.close()
+                val jsonStr = client.newCall(req).execute().use { it.body.string() }
 
                 val json = JSONObject(jsonStr)
                 val dash = json.optJSONObject("data")?.optJSONObject("dash") ?: json.optJSONObject("dash")

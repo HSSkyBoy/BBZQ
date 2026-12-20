@@ -96,7 +96,10 @@ internal fun SettingsContentFactory.showSponsorBlockAccountDialog() {
                 onFailure = { context.getString(R.string.sb_account_load_failed, it.message ?: it.javaClass.simpleName) },
             )
         }
-    }, "bbzq-sb-account").start()
+    }, "bbzq-sb-account").apply {
+        isDaemon = true
+        start()
+    }
 }
 
 private fun SettingsContentFactory.promptUsername(privateId: String) {
@@ -186,19 +189,25 @@ private fun SettingsContentFactory.confirmChange(currentId: String, newId: Strin
 
 private fun SettingsContentFactory.runWrite(successRes: Int, block: () -> BilibiliSponsorBlock.SubmitResult) {
     val mainHandler = Handler(Looper.getMainLooper())
+    val appContext = context.applicationContext
     Thread({
         val result = runCatching(block)
             .getOrElse { BilibiliSponsorBlock.SubmitResult(false, null, null, it.message ?: it.javaClass.simpleName) }
         mainHandler.post {
-            toast(
+            Toast.makeText(
+                appContext,
                 if (result.success) {
-                    context.getString(successRes)
+                    appContext.getString(successRes)
                 } else {
-                    context.getString(R.string.sb_account_write_failed, (result.httpStatusCode ?: "—").toString(), result.message)
+                    appContext.getString(R.string.sb_account_write_failed, (result.httpStatusCode ?: "—").toString(), result.message)
                 },
-            )
+                Toast.LENGTH_LONG,
+            ).show()
         }
-    }, "bbzq-sb-account-write").start()
+    }, "bbzq-sb-account-write").apply {
+        isDaemon = true
+        start()
+    }
 }
 
 private fun SettingsContentFactory.toast(resId: Int) = toast(context.getString(resId))

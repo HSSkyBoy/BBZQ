@@ -16,7 +16,7 @@ class FakeWifiHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
         // 1. Hook NetworkCapabilities
         runCatching {
-            env.hookAfterMethod(NetworkCapabilities::class.java, "hasTransport", Int::class.javaPrimitiveType!!) { param ->
+            env.hookAfterMethod(NetworkCapabilities::class.java, "hasTransport", java.lang.Integer.TYPE) { param ->
                 if (NetworkTransportReadScope.isActive) return@hookAfterMethod
                 val transport = param.args[0] as? Int ?: return@hookAfterMethod
                 if (transport == NetworkCapabilities.TRANSPORT_WIFI) {
@@ -28,7 +28,7 @@ class FakeWifiHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }.onFailure { log("FakeWifi: failed to hook NetworkCapabilities.hasTransport", it) }
 
         runCatching {
-            env.hookAfterMethod(NetworkCapabilities::class.java, "hasCapability", Int::class.javaPrimitiveType!!) { param ->
+            env.hookAfterMethod(NetworkCapabilities::class.java, "hasCapability", java.lang.Integer.TYPE) { param ->
                 val capability = param.args[0] as? Int ?: return@hookAfterMethod
                 if (capability == NetworkCapabilities.NET_CAPABILITY_NOT_METERED) {
                     param.result = true

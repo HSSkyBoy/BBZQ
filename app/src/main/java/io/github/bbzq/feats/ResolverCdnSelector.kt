@@ -3,7 +3,6 @@ package io.github.bbzq.feats
 import android.content.Context
 import io.github.bbzq.ModuleSettings
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -42,8 +41,8 @@ object ResolverCdnSelector {
             .build()
     }
 
-    private val executor by lazy { Executors.newCachedThreadPool() }
-    private val background by lazy { Executors.newSingleThreadExecutor() }
+    private val executor by lazy { BbzqExecutors.newBoundedDaemonPool("BBZQ-CdnProbe", 6) }
+    private val background by lazy { BbzqExecutors.newSingleDaemonExecutor("BBZQ-CdnBg") }
     private val lastProbeAt = ConcurrentHashMap<String, Long>()
     private val lock = Any()
 

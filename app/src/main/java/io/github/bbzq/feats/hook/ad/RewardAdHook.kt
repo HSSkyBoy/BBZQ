@@ -216,7 +216,7 @@ class RewardAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (target == null) return
         val _ = runCatching {
             target.javaClass.methods.firstOrNull { method ->
-                method.parameterTypes.contentEquals(arrayOf(Long::class.javaPrimitiveType!!)) &&
+                method.parameterTypes.contentEquals(arrayOf(java.lang.Long.TYPE)) &&
                     (method.name == "setElapsedTime" || method.name.startsWith("setElapsedTime\$"))
             }?.invoke(target, elapsedMs)
         }

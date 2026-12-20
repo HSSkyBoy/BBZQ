@@ -18,6 +18,7 @@ import io.github.bbzq.ModuleSettings
 import io.github.bbzq.R
 import io.github.bbzq.SkipVideoAdMode
 import io.github.bbzq.feats.BaseRoamingHook
+import io.github.bbzq.feats.BbzqExecutors
 import io.github.bbzq.feats.BilibiliSponsorBlock
 import io.github.bbzq.feats.MethodHookParam
 import io.github.bbzq.feats.RoamingEnv
@@ -58,6 +59,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private val hookedStateMethods = ConcurrentHashMap.newKeySet<String>()
     private val registeredRuntimeControllerClasses = ConcurrentHashMap.newKeySet<Class<*>>()
     private val runtimeControllerLock = Any()
+    private val viewedReportExecutor by lazy { BbzqExecutors.newSingleDaemonExecutor("BBZQ-SbViewed") }
     private val playerCoreService: Any?
         get() = playerCoreServiceRef?.get()
     private val cardPlayerContext: Any?
@@ -630,7 +632,7 @@ class SkipVideoAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
     /** 回報片段被跳過一次，計入提交者的貢獻；背景執行，不影響播放。 */
     private fun reportSegmentViewed(segment: BilibiliSponsorBlock.Segment) {
         if (segment.uuid.isBlank() || !ModuleSettings.isSponsorBlockReportViewsEnabled(prefs)) return
-        Thread({ BilibiliSponsorBlock.reportViewed(segment.uuid) }, "bbzq-sb-viewed").start()
+        viewedReportExecutor.execute { BilibiliSponsorBlock.reportViewed(segment.uuid) }
     }
 
     private fun matchesSegmentScope(

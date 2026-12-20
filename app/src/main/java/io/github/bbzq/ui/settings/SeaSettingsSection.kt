@@ -1,5 +1,6 @@
 package io.github.bbzq.ui.settings
 
+import android.app.Activity
 import android.app.AlertDialog
 import android.text.InputType
 import android.view.View
@@ -283,13 +284,13 @@ private fun SettingsContentFactory.testSeaResolver() {
     }
     Toast.makeText(context, R.string.sea_resolver_test_running, Toast.LENGTH_SHORT).show()
     val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    Thread {
+    Thread({
         val lines = servers.map { server ->
             val pinged = java.util.concurrent.FutureTask { io.github.bbzq.feats.SeaResolverClient(server.baseUrl) { _, _ -> }.ping() }
-            Thread(pinged).start()
+            Thread(pinged, "BBZQ-SeaPing").apply { isDaemon = true }.start()
             server to pinged
         }.joinToString("\n") { (server, pinged) ->
-            val elapsed = runCatching { pinged.get() }.getOrNull()
+            val elapsed = runCatching { pinged.get(10, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull()
             val outcome = if (elapsed == null) {
                 context.getString(R.string.sea_resolver_test_failed)
             } else {
@@ -298,13 +299,18 @@ private fun SettingsContentFactory.testSeaResolver() {
             "${seaRegionLabel(server.region)}：$outcome"
         }
         mainHandler.post {
+            val activity = context as? Activity
+            if (activity != null && (activity.isFinishing || activity.isDestroyed)) return@post
             AlertDialog.Builder(context)
                 .setTitle(R.string.sea_resolver_test_title)
                 .setMessage(lines)
                 .setPositiveButton(R.string.dialog_save, null)
                 .show()
         }
-    }.start()
+    }, "BBZQ-SeaTest").apply {
+        isDaemon = true
+        start()
+    }
 }
 
 private fun SettingsContentFactory.createSeaResolverServerRow(region: ResolverRegion): View {

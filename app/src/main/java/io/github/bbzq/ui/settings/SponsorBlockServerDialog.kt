@@ -143,6 +143,7 @@ private fun SettingsContentFactory.showServerMoreActionsDialog(status: SponsorBl
 
 private fun SettingsContentFactory.syncCatalogFromNkbe() {
     val mainHandler = Handler(Looper.getMainLooper())
+    val appContext = context.applicationContext
     Toast.makeText(context, R.string.sb_server_syncing, Toast.LENGTH_SHORT).show()
     Thread({
         prefs.edit()
@@ -156,27 +157,31 @@ private fun SettingsContentFactory.syncCatalogFromNkbe() {
             result.fold(
                 onSuccess = { synced ->
                     BilibiliSponsorBlock.clearSegmentCache()
-                    refresh()
+                    val activity = context as? android.app.Activity
+                    if (activity == null || (!activity.isFinishing && !activity.isDestroyed)) refresh()
                     Toast.makeText(
-                        context,
-                        context.getString(
+                        appContext,
+                        appContext.getString(
                             R.string.sb_server_sync_success,
                             synced.nodes.size,
-                            synced.updatedAt.ifBlank { context.getString(R.string.sb_server_source_nkbe) },
+                            synced.updatedAt.ifBlank { appContext.getString(R.string.sb_server_source_nkbe) },
                         ),
                         Toast.LENGTH_LONG,
                     ).show()
                 },
                 onFailure = { error ->
                     Toast.makeText(
-                        context,
-                        context.getString(R.string.sb_server_sync_failed, error.message ?: error.javaClass.simpleName),
+                        appContext,
+                        appContext.getString(R.string.sb_server_sync_failed, error.message ?: error.javaClass.simpleName),
                         Toast.LENGTH_LONG,
                     ).show()
                 },
             )
         }
-    }, "bbzq-sb-sync-nkbe").start()
+    }, "bbzq-sb-sync-nkbe").apply {
+        isDaemon = true
+        start()
+    }
 }
 
 private fun SettingsContentFactory.showSelectPrimaryServerDialog(status: SponsorBlockServers.RouterStatus) {
@@ -215,19 +220,24 @@ private fun SettingsContentFactory.showSelectPrimaryServerDialog(status: Sponsor
 private fun SettingsContentFactory.probeActiveServer(address: String) {
     if (address.isBlank()) return
     val mainHandler = Handler(Looper.getMainLooper())
+    val appContext = context.applicationContext
     Toast.makeText(context, context.getString(R.string.sb_server_probing, hostDisplay(address)), Toast.LENGTH_SHORT).show()
     Thread({
         val probe = SponsorBlockServers.probeNode(address)
         mainHandler.post {
-            refresh()
+            val activity = context as? android.app.Activity
+            if (activity == null || (!activity.isFinishing && !activity.isDestroyed)) refresh()
             val msg = if (probe.available) {
-                context.getString(R.string.sb_server_probe_ok, hostDisplay(probe.address), probe.latencyMs)
+                appContext.getString(R.string.sb_server_probe_ok, hostDisplay(probe.address), probe.latencyMs)
             } else {
-                context.getString(R.string.sb_server_probe_failed, hostDisplay(probe.address), probe.message)
+                appContext.getString(R.string.sb_server_probe_failed, hostDisplay(probe.address), probe.message)
             }
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
         }
-    }, "bbzq-sb-probe").start()
+    }, "bbzq-sb-probe").apply {
+        isDaemon = true
+        start()
+    }
 }
 
 private fun SettingsContentFactory.showManualServerImportDialog() {
@@ -255,6 +265,7 @@ private fun SettingsContentFactory.showManualServerImportDialog() {
                 return@setPositiveButton
             }
             val mainHandler = Handler(Looper.getMainLooper())
+            val appContext = context.applicationContext
             Toast.makeText(context, R.string.sb_server_syncing, Toast.LENGTH_SHORT).show()
             Thread({
                 val result = SponsorBlockServers.importUserInput(raw, saveToPrefs = prefs)
@@ -262,10 +273,11 @@ private fun SettingsContentFactory.showManualServerImportDialog() {
                     result.fold(
                         onSuccess = { imported ->
                             BilibiliSponsorBlock.clearSegmentCache()
-                            refresh()
+                            val activity = context as? android.app.Activity
+                            if (activity == null || (!activity.isFinishing && !activity.isDestroyed)) refresh()
                             Toast.makeText(
-                                context,
-                                context.getString(
+                                appContext,
+                                appContext.getString(
                                     R.string.sb_server_sync_success,
                                     imported.nodes.size,
                                     imported.updatedAt.ifBlank { hostDisplay(imported.primary) },
@@ -275,15 +287,18 @@ private fun SettingsContentFactory.showManualServerImportDialog() {
                         },
                         onFailure = { error ->
                             val msg = if (error is IllegalArgumentException) {
-                                context.getString(R.string.sb_server_manual_invalid)
+                                appContext.getString(R.string.sb_server_manual_invalid)
                             } else {
-                                context.getString(R.string.sb_server_sync_failed, error.message ?: error.javaClass.simpleName)
+                                appContext.getString(R.string.sb_server_sync_failed, error.message ?: error.javaClass.simpleName)
                             }
-                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
                         },
                     )
                 }
-            }, "bbzq-sb-manual-import").start()
+            }, "bbzq-sb-manual-import").apply {
+                isDaemon = true
+                start()
+            }
         }
         .show()
 }

@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
+import io.github.bbzq.feats.BbzqExecutors
 import io.github.bbzq.feats.HostAccountCookies
 import io.github.bbzq.feats.ResolverCdnSelector
 import io.github.bbzq.feats.ResolverRegion
@@ -40,7 +41,7 @@ import org.json.JSONObject
  * 3. `/intl/gateway/v2/ogv/playurl` (for SEA region)
  */
 class SeaBangumiPlayHook(env: RoamingEnv) : BaseRoamingHook(env) {
-    private val executor by lazy { Executors.newCachedThreadPool() }
+    private val executor by lazy { BbzqExecutors.newBoundedDaemonPool("BBZQ-SeaPlay", 6) }
     private var replyClass: Class<*>? = null
     private var uniteReplyClass: Class<*>? = null
 

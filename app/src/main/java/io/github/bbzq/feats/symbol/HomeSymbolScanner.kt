@@ -280,7 +280,7 @@ internal fun scanHomeComponentHide(
     val fragmentClass = classLoader.loadClassOrNull(ANDROIDX_FRAGMENT_CLASS)
     val fragmentLifecycleMethods = listOfNotNull(
         fragmentClass?.findMethod("onViewCreated", Void.TYPE, View::class.java, Bundle::class.java),
-        fragmentClass?.findMethod("onHiddenChanged", Void.TYPE, Boolean::class.javaPrimitiveType!!),
+        fragmentClass?.findMethod("onHiddenChanged", Void.TYPE, java.lang.Boolean.TYPE),
     ).distinctBy(Method::toGenericString)
     val baseClasses = BASE_HOME_FRAGMENT_CLASSES
         .asSequence()

@@ -22,6 +22,7 @@ import io.github.bbzq.SponsorBlockCategory
 import io.github.bbzq.feats.BilibiliSponsorBlock
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 空降助手片段提交。一次可提交多個片段，送出前依服務端
@@ -74,11 +75,14 @@ internal object SponsorBlockSubmitDialog {
         if (videoDrafts.isEmpty()) videoDrafts += newDraft(snapshot.positionMs)
 
         // 背景取得現有片段，用於重複提示；取不到不影響提交。
-        var existing: List<BilibiliSponsorBlock.Segment> = emptyList()
+        val existingRef = AtomicReference<List<BilibiliSponsorBlock.Segment>>(emptyList())
         Thread({
             val fetched = runCatching { BilibiliSponsorBlock.fetchVideoSegments(identity.bvid).segments }.getOrNull()
-            if (fetched != null) existing = fetched.filter { it.cid.isBlank() || it.cid == identity.cid }
-        }, "bbzq-sb-existing").start()
+            if (fetched != null) existingRef.set(fetched.filter { it.cid.isBlank() || it.cid == identity.cid })
+        }, "bbzq-sb-existing").apply {
+            isDaemon = true
+            start()
+        }
 
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         fun rebuild() {
@@ -135,7 +139,7 @@ internal object SponsorBlockSubmitDialog {
                     if (ModuleSettings.checkSponsorBlockUserId(userId) == ModuleSettings.SponsorBlockUserIdCheck.BELOW_SERVER_MINIMUM) {
                         add(res.getString(R.string.sb_confirm_short_id, ModuleSettings.SPONSOR_BLOCK_SERVER_MIN_USER_ID_LENGTH))
                     }
-                    duplicateOf(res, segments, existing)?.let { add(it) }
+                    duplicateOf(res, segments, existingRef.get())?.let { add(it) }
                 }
                 val send = {
                     button.isEnabled = false
@@ -343,9 +347,12 @@ internal object SponsorBlockSubmitDialog {
                     )
                 }
                 Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
-                onDone(result.success)
+                if (!activity.isFinishing && !activity.isDestroyed) onDone(result.success)
             }
-        }, "bbzq-sb-submit").start()
+        }, "bbzq-sb-submit").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     private fun timeRow(context: Context, res: Context, label: String, initial: String, onChange: (String) -> Unit) =

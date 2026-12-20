@@ -81,7 +81,7 @@ internal fun scanStoryFullscreen(
     val onWindowFocusChanged = storyActivity.findMethod(
         "onWindowFocusChanged",
         Void.TYPE,
-        Boolean::class.javaPrimitiveType!!,
+        java.lang.Boolean.TYPE,
     )?.takeIf { it.declaringClass.name == STORY_VIDEO_ACTIVITY }
         ?.apply { isAccessible = true }
     val onResume = storyActivity.findMethod("onResume", Void.TYPE)
@@ -182,7 +182,7 @@ internal fun scanStoryDanmaku(
 
             for (cls in targetClasses) {
                 val showM = cls.allMethods().firstOrNull { isStoryCommentShowMethod(it) } ?: continue
-                val hideM = (ifaceHideName?.let { cls.findMethod(it, Void.TYPE) ?: cls.findMethod(it, Boolean::class.javaPrimitiveType!!) })
+                val hideM = (ifaceHideName?.let { cls.findMethod(it, Void.TYPE) ?: cls.findMethod(it, java.lang.Boolean.TYPE) })
                     ?: cls.allMethods().firstOrNull { isStoryCommentHideMethod(it, showM.name) }
                 if (hideM != null) {
                     showMethods.add(showM.apply { isAccessible = true })
@@ -248,7 +248,7 @@ internal fun scanStoryDanmaku(
 
                 for (cls in concreteImplementors) {
                     val showM = cls.allMethods().firstOrNull { isStoryCommentShowMethod(it) } ?: continue
-                    val hideM = (ifaceHideName?.let { cls.findMethod(it, Void.TYPE) ?: cls.findMethod(it, Boolean::class.javaPrimitiveType!!) })
+                    val hideM = (ifaceHideName?.let { cls.findMethod(it, Void.TYPE) ?: cls.findMethod(it, java.lang.Boolean.TYPE) })
                         ?: cls.allMethods().firstOrNull { isStoryCommentHideMethod(it, showM.name) }
                     if (hideM != null) {
                         showMethods.add(showM.apply { isAccessible = true })
@@ -285,8 +285,8 @@ internal fun scanStoryDanmaku(
     val setDanmakuOpacity = interactLayerService.findMethod(
         "setDanmakuOpacity",
         Void.TYPE,
-        Float::class.javaPrimitiveType!!,
-        Boolean::class.javaPrimitiveType!!,
+        java.lang.Float.TYPE,
+        java.lang.Boolean.TYPE,
     )?.apply { isAccessible = true }
     val updateCanvasCandidates = storyPagerPlayer.allMethods().filter { method ->
         method.returnType == Void.TYPE &&

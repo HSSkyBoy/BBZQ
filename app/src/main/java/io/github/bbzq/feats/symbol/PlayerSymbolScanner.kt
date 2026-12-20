@@ -39,15 +39,15 @@ internal fun scanTryFreeQuality(
     val setIsNeedTrial = ArrayList<Method>()
     TRY_FREE_NEED_TRIAL_CLASSES.forEach { className ->
         val type = classLoader.loadClassOrNull(className) ?: return@forEach
-        type.findMethod("getIsNeedTrial", Boolean::class.javaPrimitiveType!!)?.let(getIsNeedTrial::add)
-        type.findMethod("setIsNeedTrial", Void.TYPE, Boolean::class.javaPrimitiveType!!)?.let(setIsNeedTrial::add)
+        type.findMethod("getIsNeedTrial", java.lang.Boolean.TYPE)?.let(getIsNeedTrial::add)
+        type.findMethod("setIsNeedTrial", Void.TYPE, java.lang.Boolean.TYPE)?.let(setIsNeedTrial::add)
     }
     val getVipFree = ArrayList<Method>()
     val getNeedVip = ArrayList<Method>()
     TRY_FREE_STREAM_INFO_CLASSES.forEach { className ->
         val type = classLoader.loadClassOrNull(className) ?: return@forEach
-        type.findMethod("getVipFree", Boolean::class.javaPrimitiveType!!)?.let(getVipFree::add)
-        type.findMethod("getNeedVip", Boolean::class.javaPrimitiveType!!)?.let(getNeedVip::add)
+        type.findMethod("getVipFree", java.lang.Boolean.TYPE)?.let(getVipFree::add)
+        type.findMethod("getNeedVip", java.lang.Boolean.TYPE)?.let(getNeedVip::add)
     }
     val needTrialCount = getIsNeedTrial.size + setIsNeedTrial.size
     val streamInfoCount = getVipFree.size + getNeedVip.size

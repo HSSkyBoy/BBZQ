@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
+import io.github.bbzq.feats.BbzqExecutors
 import io.github.bbzq.feats.HostAccountCookies
 import io.github.bbzq.feats.ResolverServers
 import io.github.bbzq.feats.RoamingEnv
@@ -18,7 +19,6 @@ import io.github.bbzq.feats.hookBefore
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
-import java.util.concurrent.Executors
 
 /**
  * Adds the subtitles of a resolver-served episode to the danmaku view reply. The official request
@@ -26,7 +26,7 @@ import java.util.concurrent.Executors
  * Only runs for the episode the play hook just served, so ordinary videos never reach the resolver.
  */
 class SeaBangumiSubtitleHook(env: RoamingEnv) : BaseRoamingHook(env) {
-    private val executor by lazy { Executors.newCachedThreadPool() }
+    private val executor by lazy { BbzqExecutors.newBoundedDaemonPool("BBZQ-SeaSubtitle", 4) }
     private var replyClass: Class<*>? = null
 
     override fun startHook() {
@@ -117,6 +117,7 @@ class SeaBangumiSubtitleHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     /** [reply] with the resolver subtitles merged in, or null when there is nothing to add. */
     private fun withSubtitles(request: Any, reply: Any): Any? {
+        val replyType = replyClass ?: return null
         val oid = request.callMethod("getOid").asLong()
         val served = SeaBangumiSession.recentFor(oid) ?: return null
         if (!lacksSubtitles(reply)) {
@@ -124,7 +125,7 @@ class SeaBangumiSubtitleHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val original = reply.callMethod("toByteArray") as? ByteArray ?: return null
             val bytes = SeaBangumiSubtitleCodec.withDefaultTrack(original) ?: return null
             log("SeaBangumiSubtitle: set default track for ep ${served.epId}")
-            return replyClass!!.getMethod("parseFrom", ByteArray::class.java).invoke(null, bytes)
+            return replyType.getMethod("parseFrom", ByteArray::class.java).invoke(null, bytes)
         }
         val pid = request.callMethod("getPid").asLong()
         val servers = ResolverServers.preferring(ResolverServers.configured(prefs), served.region)
@@ -146,7 +147,7 @@ class SeaBangumiSubtitleHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val original = reply.callMethod("toByteArray") as? ByteArray ?: return null
             val bytes = SeaBangumiSubtitleCodec.replaceSubtitle(original, subtitle) ?: return null
             log("SeaBangumiSubtitle: ${server.region} supplied ${entries.size} subtitle track(s) for ep ${served.epId}")
-            return replyClass!!.getMethod("parseFrom", ByteArray::class.java).invoke(null, bytes)
+            return replyType.getMethod("parseFrom", ByteArray::class.java).invoke(null, bytes)
         }
         return null
     }

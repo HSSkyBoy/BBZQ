@@ -290,12 +290,12 @@ class SettingsActivity : Activity() {
         val shouldIntercept = pageStack.size > 1
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (shouldIntercept && !isBackCallbackRegistered) {
-                if (backInvokedCallback == null) {
-                    backInvokedCallback = OnBackInvokedCallback { navigateBack() }
+                val callback = backInvokedCallback ?: OnBackInvokedCallback { navigateBack() }.also {
+                    backInvokedCallback = it
                 }
                 onBackInvokedDispatcher.registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                    backInvokedCallback!!,
+                    callback,
                 )
                 isBackCallbackRegistered = true
             } else if (!shouldIntercept && isBackCallbackRegistered) {
