@@ -6,8 +6,11 @@ import android.view.MenuInflater
 import android.view.View
 import io.github.bbzq.feats.allFields
 import io.github.bbzq.feats.allMethods
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.lang.reflect.ParameterizedType
+import java.lang.reflect.WildcardType
 import kotlin.coroutines.Continuation
 import org.luckypray.dexkit.DexKitBridge
 
@@ -169,9 +172,16 @@ internal fun scanHomeRecommendFeed(
                 !Modifier.isStatic(it.modifiers) &&
                 !Modifier.isAbstract(it.modifiers)
         } ?: return@mapNotNull null
-        val itemsField = responseClass.allFields()
-            .filter { List::class.java.isAssignableFrom(it.type) }
-            .singleOrNull()
+        val itemsField = if (responseClass.name == PEGASUS_RESPONSE_WRAPPER) {
+            null
+        } else {
+            responseClass.allFields()
+                .filter { field ->
+                    List::class.java.isAssignableFrom(field.type) &&
+                        field.listElementClassMatches(holderDataClass)
+                }
+                .singleOrNull()
+        }
         PegasusResponseGetItemsSymbols(MethodDescriptor.of(getItems), itemsField?.let(FieldDescriptor::of))
     }.distinctBy { it.getItems.declaringClassName + "#" + it.getItems.name }
     if (responseGetItems.isEmpty()) return SymbolScanResult.Missing("PegasusResponse.getItems not found")
@@ -377,10 +387,23 @@ private val BOTTOM_TAB_HOST_CLASSES = setOf(
     "tv.danmaku.bili.ui.main2.widget.TabHost",
 )
 
+private const val PEGASUS_RESPONSE_WRAPPER = "com.bilibili.pegasus.data.request.PegasusResponseWrapper"
+
 private val PEGASUS_RESPONSE_CLASSES = arrayOf(
     "com.bilibili.pegasus.data.base.PegasusResponse",
-    "com.bilibili.pegasus.data.request.PegasusResponseWrapper",
+    PEGASUS_RESPONSE_WRAPPER,
 )
+
+internal fun Field.listElementClassMatches(expected: Class<*>): Boolean {
+    val parameterized = genericType as? ParameterizedType ?: return true
+    val typeArg = parameterized.actualTypeArguments.singleOrNull() ?: return false
+    val elementClass = when (typeArg) {
+        is Class<*> -> typeArg
+        is WildcardType -> typeArg.upperBounds.singleOrNull() as? Class<*>
+        else -> null
+    } ?: return false
+    return expected == elementClass || expected.isAssignableFrom(elementClass)
+}
 
 private const val PEGASUS_HOLDER_DATA = "com.bilibili.pegasus.PegasusHolderData"
 

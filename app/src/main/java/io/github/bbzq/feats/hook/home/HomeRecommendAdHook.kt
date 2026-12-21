@@ -406,7 +406,7 @@ class HomeRecommendAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (removed == 0) return null
 
         param.result = filtered
-        writeBackFilteredItems(param.thisObject, symbols.itemsField, filtered)
+        writeBackFilteredItems(param.thisObject, symbols.itemsField, items, filtered)
         return FilterResult(removed, reasons)
     }
 
@@ -654,8 +654,21 @@ class HomeRecommendAdHook(env: RoamingEnv) : BaseRoamingHook(env) {
         return smallCard != true
     }
 
-    private fun writeBackFilteredItems(target: Any?, field: Field?, items: List<Any?>) {
+    private fun writeBackFilteredItems(
+        target: Any?,
+        field: Field?,
+        originalItems: List<*>,
+        items: List<Any?>,
+    ) {
         if (target == null || field == null) return
+        val matchesOriginal = runCatching { field.get(target) === originalItems }.getOrDefault(false)
+        if (!matchesOriginal) {
+            if (!fieldWriteFailedLogged) {
+                fieldWriteFailedLogged = true
+                log("HomeRecommendAd skipped writeback: ${field.declaringClass.name}.${field.name} does not hold returned items list")
+            }
+            return
+        }
         runCatching {
             field.set(target, items)
         }.onFailure { throwable ->
