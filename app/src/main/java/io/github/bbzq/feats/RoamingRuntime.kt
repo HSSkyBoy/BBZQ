@@ -1,11 +1,14 @@
 package io.github.bbzq.feats
 
+import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.Handler
+import android.os.Looper
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.RuntimeEnvironmentInfo
 import io.github.bbzq.feats.hook.ad.BlockActivityMetaStickerHook
@@ -156,7 +159,24 @@ object RoamingRuntime {
         }
 
         ModuleSettingsBridge.attach(env.hostContext, xposed)
-        BbzqLevelGate.init(env.hostContext, classLoader) { env.log(it) }
+        val deferredHooksRetried = AtomicBoolean(false)
+        var activeHooks: List<BaseRoamingHook> = emptyList()
+        fun retryDeferredHooks() {
+            if (activeHooks.isEmpty() || !deferredHooksRetried.compareAndSet(false, true)) return
+            env.log("BBZQ runtime: account gate allowed, retrying deferred hooks")
+            activeHooks.forEach { hook ->
+                runCatching { hook.startOnce() }
+                    .onFailure { env.log("Deferred hook failed: ${hook.javaClass.simpleName}", it) }
+            }
+            if (processScope == ProcessScope.WEB) {
+                val webThemeHook = CustomThemeHook(env)
+                runCatching { webThemeHook.insertColorForWebProcess() }
+                    .onFailure { env.log("CustomTheme web process hook failed", it) }
+                runCatching { webThemeHook.insertLoadEquipForWebProcess() }
+                    .onFailure { env.log("CustomTheme web load equip hook failed", it) }
+            }
+        }
+        BbzqLevelGate.init(env.hostContext, classLoader, onAllowed = ::retryDeferredHooks) { env.log(it) }
         if (processScope == ProcessScope.MAIN) {
             val _ = runCatching {
                 RuntimeEnvironmentInfo.recordRuntimeSnapshot(
@@ -272,7 +292,7 @@ object RoamingRuntime {
             ProcessScope.UNSUPPORTED -> emptyList()
         }
 
-        val activeHooks = hooks.map { it(env) }
+        activeHooks = hooks.map { it(env) }
         activeHooks.forEach { hook ->
             runCatching { hook.startOnce() }
                 .onFailure { env.log("Hook failed: ${hook.javaClass.simpleName}", it) }
@@ -286,7 +306,29 @@ object RoamingRuntime {
                 .onFailure { env.log("CustomTheme web load equip hook failed", it) }
         }
 
+        if (!BbzqLevelGate.isAllowed()) {
+            scheduleLevelGateRechecks(env)
+        }
+
         env.log("BBZQ runtime installed ${activeHooks.size} hook(s)")
+    }
+
+    private fun scheduleLevelGateRechecks(env: RoamingEnv) {
+        val _ = runCatching {
+            val onCreate = Application::class.java.getDeclaredMethod("onCreate")
+            env.hookAfter(onCreate) {
+                if (BbzqLevelGate.reevaluateNow()) return@hookAfter
+            }
+        }
+        val handler = Handler(Looper.getMainLooper())
+        val delays = longArrayOf(800L, 2_500L, 6_000L)
+        delays.forEach { delayMs ->
+            handler.postDelayed({
+                if (!BbzqLevelGate.isAllowed()) {
+                    BbzqLevelGate.reevaluateNow()
+                }
+            }, delayMs)
+        }
     }
 
     private fun resolveProcessScope(packageName: String, processName: String): ProcessScope {
@@ -409,6 +451,7 @@ abstract class BaseRoamingHook(
     internal val env: RoamingEnv,
 ) {
     private val started = AtomicBoolean(false)
+    private val startedWhileAllowed = AtomicBoolean(false)
 
     internal val xposed: XposedInterface
         get() = env.xposed
@@ -427,9 +470,14 @@ abstract class BaseRoamingHook(
     var isInstalled: Boolean = false
 
     internal fun startOnce() {
-        if (started.compareAndSet(false, true)) {
-            startHook()
+        if (startedWhileAllowed.get()) return
+        val allowedBefore = BbzqLevelGate.isAllowed()
+        if (!allowedBefore && !started.compareAndSet(false, true)) return
+        if (allowedBefore) {
+            if (!startedWhileAllowed.compareAndSet(false, true)) return
+            started.set(true)
         }
+        startHook()
     }
 
     abstract fun startHook()
