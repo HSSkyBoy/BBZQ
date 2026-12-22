@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
+import io.github.bbzq.feats.BbzqExecutors
 import io.github.bbzq.feats.RoamingEnv
 import io.github.bbzq.feats.allFields
 import io.github.bbzq.feats.allMethods
@@ -30,12 +31,13 @@ class BottomBarHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private val attachedHostListeners =
         Collections.synchronizedMap(WeakHashMap<ViewGroup, View.OnLayoutChangeListener>())
     private val adjustingBg = ThreadLocal<Boolean>()
+    private val cacheExecutor by lazy { BbzqExecutors.newSingleDaemonExecutor("BBZQ-BottomCache") }
 
     override fun startHook() {
         ModuleSettings.refreshKnownBottomBarItemsCache(prefs)
-        saveCachedBottomEntries()
+        cacheExecutor.execute(::saveCachedBottomEntries)
         Handler(Looper.getMainLooper()).postDelayed(
-            { saveCachedBottomEntries() },
+            { cacheExecutor.execute(::saveCachedBottomEntries) },
             HOME_TAB_CACHE_READ_DELAY_MS,
         )
         val symbols = env.symbols?.bottomBar?.restore(classLoader)

@@ -192,8 +192,11 @@ internal fun scanStoryDanmaku(
         }
     }
 
-    // 2. Pure reflection fallback if DexKit unavailable or found nothing
-    if (showMethods.isEmpty() || hideMethods.isEmpty()) {
+    // 2. Pure reflection fallback if DexKit unavailable or found nothing; skip on main-thread fast scan
+    // to avoid blocking cold start with hundreds of Class.forName lookups before BBZQ-AsyncScan runs.
+    val isMainThreadFastScan = currentBridge == null &&
+        runCatching { android.os.Looper.myLooper() == android.os.Looper.getMainLooper() }.getOrDefault(false)
+    if (!isMainThreadFastScan && (showMethods.isEmpty() || hideMethods.isEmpty())) {
         showMethods.clear()
         hideMethods.clear()
 

@@ -19,6 +19,7 @@ class VideoMentionHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     override fun startHook() {
         if (env.processName != env.packageName) return
+        if (!ModuleSettings.isPurifyVideoMentionEnabled(prefs)) return
 
         var installed = 0
 

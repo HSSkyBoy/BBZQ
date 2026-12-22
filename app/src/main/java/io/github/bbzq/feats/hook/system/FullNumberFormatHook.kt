@@ -12,6 +12,7 @@ import io.github.bbzq.feats.hookBefore
 class FullNumberFormatHook(env: RoamingEnv) : BaseRoamingHook(env) {
     override fun startHook() {
         if (env.processName != env.packageName) return
+        if (!ModuleSettings.isFullNumberFormatEnabled(prefs)) return
 
         val methods = env.symbols?.fullNumberFormat?.restore(classLoader)?.formatterMethods.orEmpty()
         methods.forEach { method ->
