@@ -124,6 +124,12 @@ class SettingsContentFactory(
 
     internal lateinit var commentKeywordSummary: TextView
 
+    internal lateinit var commentAuthorFilterSwitch: Switch
+
+    internal lateinit var commentAuthorRulesRow: View
+
+    internal lateinit var commentAuthorRulesSummary: TextView
+
     internal lateinit var commentMinLevelSwitch: Switch
 
     internal lateinit var commentMinLevelRow: View
@@ -693,6 +699,17 @@ class SettingsContentFactory(
         if (::commentKeywordRow.isInitialized) {
             commentKeywordRow.isEnabled = commentKeywordFilterEnabled
             commentKeywordRow.alpha = if (commentKeywordFilterEnabled) 1f else 0.45f
+        }
+        val commentAuthorFilterEnabled = ModuleSettings.isCommentAuthorFilterEnabled(prefs)
+        if (::commentAuthorFilterSwitch.isInitialized) {
+            commentAuthorFilterSwitch.isChecked = commentAuthorFilterEnabled
+        }
+        if (::commentAuthorRulesSummary.isInitialized) {
+            commentAuthorRulesSummary.text = commentAuthorRulesSummaryText()
+        }
+        if (::commentAuthorRulesRow.isInitialized) {
+            commentAuthorRulesRow.isEnabled = commentAuthorFilterEnabled
+            commentAuthorRulesRow.alpha = if (commentAuthorFilterEnabled) 1f else 0.45f
         }
         val dynamicKeywordFilterEnabled = ModuleSettings.isDynamicKeywordFilterEnabled(prefs)
         if (::dynamicKeywordFilterSwitch.isInitialized) {

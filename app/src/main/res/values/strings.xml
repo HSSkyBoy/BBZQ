@@ -592,6 +592,19 @@
     <string name="comment_keyword_dialog_title">评论屏蔽关键词</string>
     <string name="comment_keyword_empty_summary">未配置关键词。开启后，正文包含关键词的评论会被隐藏。</string>
     <string name="comment_keyword_enabled_summary">已配置 %1$d 个关键词：%2$s</string>
+    <string name="comment_author_filter_title">按作者屏蔽评论</string>
+    <string name="comment_author_filter_summary">隐藏作者昵称或 UID 命中规则的评论。</string>
+    <string name="comment_author_rules_title">评论作者屏蔽规则</string>
+    <string name="comment_author_rules_empty">未配置规则。支持昵称、UID 和正则表达式。</string>
+    <string name="comment_author_rules_summary">已配置 %1$d 条规则。修改后需重启哔哩哔哩。</string>
+    <string name="comment_author_rules_help">每行一条，最多 128 条，每条最多 128 个字符。修改后需重启哔哩哔哩。\n昵称：包含匹配，忽略大小写和全半角英数差异\n=昵称：精确匹配\nuid:数字：按 UID 匹配\n/正则/：用 RE2 正则表达式匹配昵称</string>
+    <string name="comment_author_rules_hint">示例昵称\n=完整昵称\nuid:123456\n/^示例[0-9]+$/</string>
+    <string name="comment_bot_title">屏蔽常见机器人</string>
+    <string name="comment_bot_summary">按少量内置 UID 隐藏机器人发布的评论。</string>
+    <string name="comment_call_bot_title">过滤主动 @ 机器人的评论</string>
+    <string name="comment_call_bot_summary">隐藏主动 @ 常见机器人的评论，不包括对机器人的普通回复。</string>
+    <string name="comment_ai_notice_title">按疑似 AI 提示过滤</string>
+    <string name="comment_ai_notice_summary">仅隐藏本次进程中浏览搜索结果或用户空间时，被平台提示疑似 AI 的账号所发评论。不额外联网，重启后清空记录。</string>
     <string name="comment_min_level_switch_title">屏蔽低等级用户评论</string>
     <string name="comment_min_level_switch_summary">隐藏发布者等级低于设定值的评论及其楼中楼。</string>
     <string name="comment_min_level_row_title">最低显示等级</string>
@@ -799,7 +812,7 @@
     <string name="category_live_title">直播</string>
     <string name="category_live_summary">模糊遮罩 · 上下滑动 · 效果弹窗 · 直播预约</string>
     <string name="category_comment_title">评论区</string>
-    <string name="category_comment_summary">关键词 · 等级过滤 · 界面净化 · GIF 解锁</string>
+    <string name="category_comment_summary">关键词 · 作者与等级过滤 · 机器人 · 疑似 AI · 界面净化 · GIF 解锁</string>
     <string name="category_dynamic_title">动态</string>
     <string name="category_dynamic_summary">标签栏 · 同城 / 校园 · 关键词屏蔽</string>
     <string name="category_mine_title">我的与空间</string>

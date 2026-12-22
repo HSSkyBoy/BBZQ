@@ -556,6 +556,19 @@
     <string name="comment_keyword_dialog_title">評論屏蔽關鍵字</string>
     <string name="comment_keyword_empty_summary">尚未設定關鍵字。開啟後，內文包含關鍵字的評論會被隱藏。</string>
     <string name="comment_keyword_enabled_summary">已設定 %1$d 個關鍵字：%2$s</string>
+    <string name="comment_author_filter_title">按作者屏蔽評論</string>
+    <string name="comment_author_filter_summary">隱藏作者暱稱或 UID 符合規則的評論。</string>
+    <string name="comment_author_rules_title">評論作者屏蔽規則</string>
+    <string name="comment_author_rules_empty">尚未設定規則。支援暱稱、UID 與正規表示式。</string>
+    <string name="comment_author_rules_summary">已設定 %1$d 條規則。修改後需重新啟動嗶哩嗶哩。</string>
+    <string name="comment_author_rules_help">每行一條，最多 128 條，每條最多 128 個字元。修改後需重新啟動嗶哩嗶哩。\n暱稱：包含比對，忽略大小寫和全半形英數差異\n=暱稱：精確比對\nuid:數字：按 UID 比對\n/正規表示式/：使用 RE2 比對暱稱</string>
+    <string name="comment_author_rules_hint">範例暱稱\n=完整暱稱\nuid:123456\n/^範例[0-9]+$/</string>
+    <string name="comment_bot_title">屏蔽常見機器人</string>
+    <string name="comment_bot_summary">依少量內建 UID 隱藏機器人發表的評論。</string>
+    <string name="comment_call_bot_title">過濾主動 @ 機器人的評論</string>
+    <string name="comment_call_bot_summary">隱藏主動 @ 常見機器人的評論，不包括對機器人的一般回覆。</string>
+    <string name="comment_ai_notice_title">依疑似 AI 提示過濾</string>
+    <string name="comment_ai_notice_summary">僅依本次執行中在支援的搜尋結果或個人空間讀到的平台提示過濾。不額外連網，重新啟動後清空紀錄。</string>
     <string name="comment_min_level_switch_title">屏蔽低等級用戶評論</string>
     <string name="comment_min_level_switch_summary">隱藏發布者等級低於設定值的評論及其樓中樓。</string>
     <string name="comment_min_level_row_title">最低顯示等級</string>
@@ -755,7 +768,7 @@
     <string name="category_live_title">直播</string>
     <string name="category_live_summary">模糊遮罩 · 上下滑動 · 效果彈窗 · 直播預約</string>
     <string name="category_comment_title">評論區</string>
-    <string name="category_comment_summary">關鍵字 · 等級過濾 · 介面淨化 · GIF 解鎖</string>
+    <string name="category_comment_summary">關鍵字 · 作者與等級過濾 · 機器人 · 疑似 AI · 介面淨化 · GIF 解鎖</string>
     <string name="category_dynamic_title">動態</string>
     <string name="category_dynamic_summary">標籤欄 · 同城／校園 · 關鍵字屏蔽</string>
     <string name="category_mine_title">我的與空間</string>
