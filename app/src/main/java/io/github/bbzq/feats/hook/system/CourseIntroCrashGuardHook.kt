@@ -6,6 +6,7 @@ import io.github.bbzq.feats.RoamingEnv
 import io.github.bbzq.feats.findClassOrNull
 import io.github.bbzq.feats.intercept
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 class CourseIntroCrashGuardHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private var reported = false
@@ -36,6 +37,9 @@ class CourseIntroCrashGuardHook(env: RoamingEnv) : BaseRoamingHook(env) {
     }
 
     private fun isTextCutter(method: Method): Boolean {
+        if (Modifier.isAbstract(method.modifiers) || Modifier.isStatic(method.modifiers) || method.declaringClass.isInterface) {
+            return false
+        }
         val params = method.parameterTypes
         return method.returnType == CharSequence::class.java &&
             params.size == 5 &&
