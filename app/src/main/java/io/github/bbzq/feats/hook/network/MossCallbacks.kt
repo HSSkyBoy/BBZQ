@@ -102,6 +102,7 @@ internal object SeaBangumiSession {
 
     private val byEpId = ConcurrentHashMap<Long, EpisodeMeta>()
     private val byCid = ConcurrentHashMap<Long, EpisodeMeta>()
+    private val byAid = ConcurrentHashMap<Long, EpisodeMeta>()
     private val firstEpBySeason = ConcurrentHashMap<Long, EpisodeMeta>()
     private val seasonCache = ConcurrentHashMap<Long, CachedSeason>()
 
@@ -118,6 +119,7 @@ internal object SeaBangumiSession {
             )
             byEpId[epId] = merged
             if (merged.cid > 0L) byCid[merged.cid] = merged
+            if (merged.aid > 0L) byAid[merged.aid] = merged
         }
     }
 
@@ -140,6 +142,7 @@ internal object SeaBangumiSession {
         )
         byEpId[epId] = meta
         if (meta.cid > 0L) byCid[meta.cid] = meta
+        if (meta.aid > 0L) byAid[meta.aid] = meta
         if (seasonId > 0L && (isFirstInSeason || !firstEpBySeason.containsKey(seasonId))) {
             firstEpBySeason[seasonId] = meta
         }
@@ -156,6 +159,8 @@ internal object SeaBangumiSession {
     fun episodeForEpId(epId: Long): EpisodeMeta? = if (epId > 0L) byEpId[epId] else null
 
     fun episodeForCid(cid: Long): EpisodeMeta? = if (cid > 0L) byCid[cid] else null
+
+    fun episodeForAid(aid: Long): EpisodeMeta? = if (aid > 0L) byAid[aid] else null
 
     fun firstEpisodeForSeason(seasonId: Long): EpisodeMeta? = if (seasonId > 0L) firstEpBySeason[seasonId] else null
 

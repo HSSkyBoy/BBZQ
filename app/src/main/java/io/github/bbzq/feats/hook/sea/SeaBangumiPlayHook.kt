@@ -177,10 +177,12 @@ class SeaBangumiPlayHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
 
         if (epId <= 0L && cid > 0L) take(SeaBangumiSession.episodeForCid(cid))
+        if (epId <= 0L && aid > 0L) take(SeaBangumiSession.episodeForAid(aid))
         if (epId <= 0L && seasonId > 0L && cid <= 0L) take(SeaBangumiSession.firstEpisodeForSeason(seasonId))
         if (epId <= 0L && seasonId > 0L && fetchAndCacheSeason(seasonId) != null) {
             // 整季資料已逐集記錄 cid，先按 cid 找
             if (cid > 0L) take(SeaBangumiSession.episodeForCid(cid))
+            if (epId <= 0L && aid > 0L) take(SeaBangumiSession.episodeForAid(aid))
             if (epId <= 0L) {
                 if (cid > 0L) log("SeaBangumiPlay: cid $cid not found in season $seasonId, falling back to first episode")
                 take(SeaBangumiSession.firstEpisodeForSeason(seasonId))
@@ -339,7 +341,20 @@ class SeaBangumiPlayHook(env: RoamingEnv) : BaseRoamingHook(env) {
     }
 
     private fun resolve(request: Any, original: Any?, isUnite: Boolean): Any? {
-        val (epId, seasonId, aid, cid) = resolveFullTarget(request, isUnite) ?: return null
+        val (epId, seasonId, aid, cid) = resolveFullTarget(request, isUnite) ?: run {
+            val vod = if (isUnite) request.callMethod("getVod") else null
+            val dbgCid = (vod?.callMethod("getCid") ?: request.callMethod("getCid")).asLong()
+            val dbgAid = (vod?.callMethod("getAid") ?: request.callMethod("getAid")).asLong()
+            val dbgSeason = if (isUnite) {
+                val extra = (request.callMethod("getExtraContentMap") as? Map<*, *>)
+                    ?: (request.callMethod("getExtraContent") as? Map<*, *>)
+                (extra?.get("season_id") as? String)?.toLongOrNull() ?: 0L
+            } else {
+                request.callMethod("getSeasonId").asLong()
+            }
+            log("SeaBangumiPlay: unable to resolve epId (isUnite=$isUnite, aid=$dbgAid, cid=$dbgCid, seasonId=$dbgSeason)")
+            return null
+        }
         val originalBytes = (original?.callMethod("toByteArray") as? ByteArray) ?: ByteArray(0)
         val vod = if (isUnite) request.callMethod("getVod") else null
         val reqCid = (vod?.callMethod("getCid") ?: request.callMethod("getCid")).asLong()
@@ -511,7 +526,10 @@ class SeaBangumiPlayHook(env: RoamingEnv) : BaseRoamingHook(env) {
         try {
             repeat(servers.size) {
                 val left = (deadline - System.currentTimeMillis()).coerceAtLeast(0)
-                val finished = completion.poll(left, TimeUnit.MILLISECONDS) ?: return null
+                val finished = completion.poll(left, TimeUnit.MILLISECONDS) ?: run {
+                    log("SeaBangumiPlay: timed out waiting for resolver servers ($label ep $epId season $seasonId)")
+                    return null
+                }
                 val (server, bytes) = runCatching { finished.get() }.getOrNull() ?: return@repeat
                 if (bytes != null) {
                     servedBy[epId] = server.region
@@ -521,6 +539,7 @@ class SeaBangumiPlayHook(env: RoamingEnv) : BaseRoamingHook(env) {
                     return bytes
                 }
             }
+            log("SeaBangumiPlay: all ${servers.size} resolver server(s) failed to serve $label ep $epId season $seasonId")
             return null
         } finally {
             tasks.forEach { it.cancel(true) }
