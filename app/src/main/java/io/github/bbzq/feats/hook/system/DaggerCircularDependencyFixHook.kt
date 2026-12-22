@@ -15,6 +15,7 @@ class DaggerCircularDependencyFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
         if (env.processName != env.packageName) return
 
         val candidateClasses = listOf(
+            "nda0",
             "li90",
             "fv90",
             "j11.b",

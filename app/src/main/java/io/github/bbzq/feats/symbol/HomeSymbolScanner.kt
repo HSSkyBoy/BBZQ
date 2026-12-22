@@ -420,6 +420,7 @@ private val HOME_FRAGMENT_V2_CLASSES = arrayOf(
 )
 
 private val HOME_TAB_RESOURCE_CLASSES = arrayOf(
+    "tv.danmaku.bili.ui.main2.resource.o",
     "tv.danmaku.bili.ui.main2.resource.p",
     "tv.danmaku.bili.ui.main2.resource.l",
     "tv.danmaku.bili.ui.main2.resource.z",

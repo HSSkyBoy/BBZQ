@@ -500,9 +500,9 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val hostContext = env.hostContext
             val res = hostContext.resources
             val stringId = res.getIdentifier("settings_global_string_256", "string", env.packageName)
-                .takeIf { it != 0 } ?: 0x7f113f80
+                .takeIf { it != 0 } ?: 0x7f113fa1
             val drawableId = res.getIdentifier("ic_mine_setting", "drawable", env.packageName)
-                .takeIf { it != 0 } ?: 0x7f0813b0
+                .takeIf { it != 0 } ?: 0x7f0813b4
             val title = runCatching { hostContext.getString(stringId) }.getOrNull() ?: localizedSettingsTitle()
 
             itemClass.getDeclaredField("id").apply { isAccessible = true }.set(item, 10L)
