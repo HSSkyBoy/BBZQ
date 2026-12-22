@@ -374,21 +374,29 @@ class DynamicPageHook(env: RoamingEnv) : BaseRoamingHook(env) {
             "comment",
             "setting",
         )
-        private val VIDEO_TAB_LABELS = setOf("视频")
+        private val VIDEO_TAB_LABELS = setOf("视频", "視頻", "影片")
         private val CITY_TAB_LABELS = setOf("同城")
-        private val SCHOOL_TAB_LABELS = setOf("校园")
+        private val SCHOOL_TAB_LABELS = setOf("校园", "校園")
         private val DYNAMIC_TAB_NEIGHBORS = setOf(
             "综合",
+            "綜合",
             "全部",
             "视频",
+            "視頻",
+            "影片",
             "图文",
+            "圖文",
             "直播",
             "关注",
+            "關注",
             "同城",
             "校园",
+            "校園",
             "热门",
+            "熱門",
             "最新",
             "动态",
+            "動態",
             "投稿",
         )
         private var lastTabClickAt = 0L

@@ -10,7 +10,7 @@ internal object DynamicTabPolicy {
             val label = title(tab)?.trim()
             val key = name(tab)?.trim()?.lowercase()
             (hideCity && (label == "同城" || key == "city")) ||
-                (hideSchool && (label == "校园" || key == "campus" || key == "school"))
+                (hideSchool && (label in SCHOOL_TAB_LABELS || key == "campus" || key == "school"))
         }
         return if ((preserveNonEmpty && kept.isEmpty()) || kept.size == tabs.size) tabs else kept
     }
@@ -20,7 +20,7 @@ internal object DynamicTabPolicy {
         isDefault: (T) -> Boolean, withDefault: (T, Boolean) -> T,
     ): List<T> {
         val video = tabs.indexOfFirst {
-            title(it)?.trim() == "视频" || name(it)?.trim()?.lowercase() in setOf("video", "videos")
+            title(it)?.trim() in VIDEO_TAB_LABELS || name(it)?.trim()?.lowercase() in setOf("video", "videos")
         }
         if (video < 0) return tabs
         var changed = false
@@ -47,4 +47,7 @@ internal object DynamicTabPolicy {
         if (!names.containsAll(listOf("all", "video"))) return false
         return dynTabs.none { anchor(it)?.trim()?.lowercase() == "video" }
     }
+
+    private val VIDEO_TAB_LABELS = setOf("视频", "視頻", "影片")
+    private val SCHOOL_TAB_LABELS = setOf("校园", "校園")
 }

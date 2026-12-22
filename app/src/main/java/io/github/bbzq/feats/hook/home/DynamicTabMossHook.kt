@@ -150,7 +150,17 @@ private fun RoamingEnv.logDiag(message: String, error: Throwable?) {
     log("DynamicTab old-tab: $message", error)
 }
 
-private const val OLD_STYLE_VIDEO_TAB_DEFAULT_TITLE = "视频"
+private fun defaultOldStyleVideoTabTitle(): String {
+    val locale = java.util.Locale.getDefault()
+    return if (locale.language == "zh" && (locale.script.equals("Hant", ignoreCase = true) || locale.country in setOf("TW", "HK", "MO"))) {
+        "視頻"
+    } else {
+        "视频"
+    }
+}
+
+private val OLD_STYLE_VIDEO_TAB_DEFAULT_TITLE: String
+    get() = defaultOldStyleVideoTabTitle()
 
 private fun buildOldStyleVideoTab(dynTabClass: Class<*>, title: String): Any {
     val builder = dynTabClass.getMethod("newBuilder").invoke(null)

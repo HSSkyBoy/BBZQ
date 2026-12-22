@@ -1,5 +1,6 @@
 package io.github.bbzq.feats.hook.profile
 
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,6 +20,19 @@ internal object SpaceFixPolicy {
     private const val NO_FACE_URL = "https://i0.hdslb.com/bfs/face/member/noface.jpg"
     private const val NOTICE = "该页面使用 BBZQ 修复"
     private const val SPACE_STATUS_BANNED = -2
+
+    private fun isTraditionalChinese(): Boolean {
+        val locale = Locale.getDefault()
+        return locale.language == "zh" && (
+            locale.script.equals("Hant", ignoreCase = true) ||
+                locale.country in setOf("TW", "HK", "MO")
+            )
+    }
+
+    private fun notice(): String = if (isTraditionalChinese()) "該頁面使用 BBZQ 修復" else NOTICE
+    private fun bannedNotice(): String = if (isTraditionalChinese()) "帳號封禁中" else "账号封禁中"
+    private fun deletedAccountName(mid: Long): String =
+        if (isTraditionalChinese()) "帳號已註銷 ($mid)" else "账号已注销 ($mid)"
 
     /** Sections the host reads as `{count, item}` and that stay empty for a rebuilt page. */
     private val EMPTY_LISTS = listOf(
@@ -79,11 +93,12 @@ internal object SpaceFixPolicy {
             ?: live?.nonNegative("follower_num")
             ?: stat?.optInt("follower") ?: 0
         val status = profile?.optInt("spacesta") ?: 0
-        val notice = if (status == SPACE_STATUS_BANNED) "【$NOTICE·账号封禁中】" else "【$NOTICE】"
+        val textNotice = notice()
+        val notice = if (status == SPACE_STATUS_BANNED) "【$textNotice·${bannedNotice()}】" else "【$textNotice】"
 
         val member = JSONObject()
             .put("mid", mid.toString())
-            .put("name", firstText(profile, "name") ?: firstText(liveInfo, "uname") ?: "账号已注销 ($mid)")
+            .put("name", firstText(profile, "name") ?: firstText(liveInfo, "uname") ?: deletedAccountName(mid))
             .put("sex", firstText(profile, "sex") ?: genderOf(liveInfo))
             .put("face", firstText(profile, "face") ?: firstText(liveInfo, "face") ?: NO_FACE_URL)
             .put("rank", firstText(profile, "rank") ?: "10000")
@@ -95,14 +110,14 @@ internal object SpaceFixPolicy {
             .put("friend", profile?.optInt("friend", following) ?: following)
             .put("article", card?.optInt("article_count") ?: 0)
             .put("sign", notice + profile?.optString("sign").orEmpty())
-            .put("description", NOTICE)
+            .put("description", textNotice)
             .put("attentions", JSONObject.NULL)
             .put("silence", 0)
             .put("end_time", 0)
             .put("silence_url", "")
             .put("is_deleted", 0)
             .put("relation", JSONObject().put("status", 1))
-            .put("likes", JSONObject().put("like_num", card?.optLong("like_num") ?: 0L).put("skr_tip", NOTICE))
+            .put("likes", JSONObject().put("like_num", card?.optLong("like_num") ?: 0L).put("skr_tip", textNotice))
             .put("pr_info", JSONObject())
             .put("profession", JSONObject())
             .put("honours", honours())
@@ -176,14 +191,17 @@ internal object SpaceFixPolicy {
     }
 
     private fun tabEntries() = JSONArray()
-        .put(tabEntry("动态", "dynamic"))
-        .put(tabEntry("投稿", "contribute").put("items", JSONArray().put(tabEntry("视频", "video"))))
+        .put(tabEntry(if (isTraditionalChinese()) "動態" else "动态", "dynamic"))
+        .put(
+            tabEntry("投稿", "contribute")
+                .put("items", JSONArray().put(tabEntry(if (isTraditionalChinese()) "影片" else "视频", "video"))),
+        )
 
     private fun tabEntry(title: String, param: String) =
         JSONObject().put("title", title).put("param", param).put("icon", "")
 
     private fun orderEntries() = JSONArray()
-        .put(JSONObject().put("title", "最新发布").put("value", "pubdate"))
+        .put(JSONObject().put("title", if (isTraditionalChinese()) "最新發布" else "最新发布").put("value", "pubdate"))
         .put(JSONObject().put("title", "最多播放").put("value", "click"))
 
     private fun liveEntry(roomId: Long): JSONObject {

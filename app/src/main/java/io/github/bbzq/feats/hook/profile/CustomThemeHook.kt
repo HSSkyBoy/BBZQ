@@ -26,6 +26,7 @@ import io.github.bbzq.feats.symbol.RestoredCustomThemeSymbols
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
+import java.util.Locale
 import org.json.JSONObject
 
 /**
@@ -360,7 +361,7 @@ class CustomThemeHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 CUSTOM_THEME_ID2
             }
             skin.setIntField("mId", id)
-            skin.setObjectField("mName", "自定义颜色")
+            skin.setObjectField("mName", if (isTraditionalChinese()) "自訂顏色" else if (isEnglishLocale()) "Custom Color" else "自定义颜色")
             skin.setBooleanField("mIsFree", true)
             list.add(minOf(3, list.size), skin)
         }
@@ -385,17 +386,19 @@ class CustomThemeHook(env: RoamingEnv) : BaseRoamingHook(env) {
                 hint = "RRGGBB"
                 inputType = android.text.InputType.TYPE_CLASS_TEXT
             }
+            val isHant = isTraditionalChinese()
+            val isEn = isEnglishLocale()
             val dialog = AlertDialog.Builder(view.context)
-                .setTitle("自定义颜色")
-                .setMessage("输入 6 位十六进制主色，例如 FB7299")
+                .setTitle(if (isEn) "Custom Color" else if (isHant) "自訂顏色" else "自定义颜色")
+                .setMessage(if (isEn) "Enter a 6-digit hex color, e.g. FB7299" else if (isHant) "輸入 6 位十六進位主色，例如 FB7299" else "输入 6 位十六进制主色，例如 FB7299")
                 .setView(dialogInput)
-                .setNegativeButton("取消", null)
-                .setPositiveButton("确定", null)
+                .setNegativeButton(if (isEn) "Cancel" else "取消", null)
+                .setPositiveButton(if (isEn) "OK" else if (isHant) "確定" else "确定", null)
                 .create()
             dialog.setOnShowListener {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val color = parseColor(dialogInput.text?.toString()) ?: run {
-                        dialogInput.error = "请输入有效的 RRGGBB 色码"
+                        dialogInput.error = if (isEn) "Enter a valid RRGGBB hex color" else if (isHant) "請輸入有效的 RRGGBB 色碼" else "请输入有效的 RRGGBB 色码"
                         return@setOnClickListener
                     }
                     prefs.edit().putInt(ModuleSettings.KEY_CUSTOM_THEME_COLOR, color).apply()
@@ -409,6 +412,16 @@ class CustomThemeHook(env: RoamingEnv) : BaseRoamingHook(env) {
             param.result = null
         }
     }
+
+    private fun isTraditionalChinese(): Boolean {
+        val locale = Locale.getDefault()
+        return locale.language == "zh" && (
+            locale.script.equals("Hant", ignoreCase = true) ||
+                locale.country in setOf("TW", "HK", "MO")
+            )
+    }
+
+    private fun isEnglishLocale(): Boolean = Locale.getDefault().language == "en"
 
     private fun buildTheme(primaryColor: Int, themeClass: Class<*>?): Any? {
         themeClass ?: return null
