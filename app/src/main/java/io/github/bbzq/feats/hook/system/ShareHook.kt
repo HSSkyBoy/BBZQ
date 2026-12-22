@@ -2,6 +2,8 @@ package io.github.bbzq.feats.hook.system
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Handler
+import android.os.Looper
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.feats.BaseRoamingHook
 import io.github.bbzq.feats.RoamingEnv
@@ -204,6 +206,7 @@ class ShareHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun hookClipboardFallback(): Int {
         val method = ClipboardManager::class.java.getDeclaredMethod("setPrimaryClip", ClipData::class.java)
         env.hookBefore(method) { param ->
+            if (writingResolvedClip.get() == true) return@hookBefore
             val transformAv = isMiniProgramEnabled()
             if (!isShareTransformEnabled(transformAv)) return@hookBefore
 
@@ -212,15 +215,27 @@ class ShareHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val text = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
                 ?: return@hookBefore
             val purified = purifyText(text, transformAv)
+            val clipboard = param.thisObject as? ClipboardManager
+            if (clipboard != null && ShareLinkPurifier.containsShortLink(purified)) {
+                val label = clip.description.label
+                param.result = null
+                ShareLinkPurifier.purifyTextAsyncWithFallback(purified, transformAv) { resolved ->
+                    mainHandler.post {
+                        if (clipGeneration.get() != generation) return@post
+                        writingResolvedClip.set(true)
+                        try {
+                            val _ = runCatching {
+                                clipboard.setPrimaryClip(ClipData.newPlainText(label, resolved))
+                            }
+                        } finally {
+                            writingResolvedClip.remove()
+                        }
+                    }
+                }
+                return@hookBefore
+            }
             if (purified != text) {
                 param.args[0] = ClipData.newPlainText(clip.description.label, purified)
-            }
-            val clipboard = param.thisObject as? ClipboardManager ?: return@hookBefore
-            if (!ShareLinkPurifier.containsShortLink(purified)) return@hookBefore
-            val label = clip.description.label
-            ShareLinkPurifier.purifyTextAsync(purified, transformAv) { resolved ->
-                if (clipGeneration.get() != generation) return@purifyTextAsync
-                val _ = runCatching { clipboard.setPrimaryClip(ClipData.newPlainText(label, resolved)) }
             }
         }
         return 1
@@ -309,5 +324,7 @@ class ShareHook(env: RoamingEnv) : BaseRoamingHook(env) {
         private const val LINK_MODE_VALUE = 3
         private val MINI_PROGRAM_MODE_VALUES = setOf(6, 7)
         private val clipGeneration = AtomicInteger()
+        private val writingResolvedClip = ThreadLocal<Boolean>()
+        private val mainHandler = Handler(Looper.getMainLooper())
     }
 }

@@ -43,6 +43,17 @@ internal object ShareLinkPurifier {
         }
     }
 
+    /**
+     * Resolves short links off the main thread and always delivers a result (falling back to [text]
+     * on failure) so callers suppressing an initial clipboard write never leave the clipboard empty.
+     */
+    fun purifyTextAsyncWithFallback(text: String, transformAv: Boolean, onResult: (String) -> Unit) {
+        resolveExecutor.execute {
+            val resolved = runCatching { purifyText(text, transformAv) }.getOrDefault(text)
+            onResult(resolved)
+        }
+    }
+
     // b23.tv/bili2233.cn hide the tracking parameters behind a 302 redirect, so the short link has
     // to be expanded before it can be purified. That needs a network request: off the main thread
     // (e.g. while the share API response is parsed) it runs inline, while on the main thread only
