@@ -84,7 +84,7 @@ internal object BbzqLevelGate {
         val cl = hostClassLoader ?: return false
         evaluating.set(true)
         try {
-            return when (val resolution = HostAccountResolver.resolveDetailed(ctx, cl)) {
+            return when (val resolution = HostAccountResolver.resolveDetailed(ctx, cl, logger)) {
                 is HostAccountResolver.Resolution.NotReady -> {
                     retryAtMs = System.currentTimeMillis() + NOT_READY_RETRY_MS
                     logger?.invoke("BbzqLevelGate: host account not ready (${resolution.reason}), retry later")

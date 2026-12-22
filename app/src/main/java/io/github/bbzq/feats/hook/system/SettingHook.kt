@@ -15,6 +15,7 @@ import io.github.bbzq.feats.hookAfterMethod
 import io.github.bbzq.feats.methodsNamed
 import io.github.bbzq.prefs.ModuleSettingsNavigator
 import java.lang.reflect.Proxy
+import java.util.Locale
 import java.util.WeakHashMap
 
 class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
@@ -43,8 +44,8 @@ class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun replaceJoinUsEntry(fragment: Any) {
         val activity = fragment.callMethod("getActivity") as? Activity ?: return
         val entry = findJoinUsPreference(fragment, activity) ?: return
-        entry.callMethod("setTitle", ENTRY_TITLE)
-        entry.callMethod("setSummary", ENTRY_SUMMARY)
+        entry.callMethod("setTitle", localizedEntryTitle())
+        entry.callMethod("setSummary", localizedEntrySummary())
         entry.callMethod("setPersistent", false)
         entry.callMethod("setSelectable", true)
         val _ = runCatching { entry.callMethod("setVisible", true) }
@@ -203,7 +204,7 @@ class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
 
         target.setOnLongClickListener { v ->
-            val account = HostAccountResolver.resolve(activity, classLoader)
+            val account = HostAccountResolver.resolve(activity, classLoader) { log(it) }
             if (!account.loggedIn) {
                 log("SettingHook：首頁頭像被長按，但用戶未登入，忽略操作")
                 return@setOnLongClickListener false
@@ -235,8 +236,23 @@ class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
             "tv.danmaku.bili.ui.main2.MainFragment",
         )
         private val JOIN_US_KEYS = arrayOf("JoinUs", "pref_key_joinus")
-        private const val ENTRY_TITLE = "高级设置"
-        private const val ENTRY_SUMMARY = "BBZQ 设置"
+        private fun isTraditionalChinese(): Boolean {
+            val locale = Locale.getDefault()
+            return locale.language == "zh" && (
+                locale.script.equals("Hant", ignoreCase = true) ||
+                    locale.country in setOf("TW", "HK", "MO")
+                )
+        }
+        private fun localizedEntryTitle(): String = when {
+            Locale.getDefault().language == "en" -> "Advanced Settings"
+            isTraditionalChinese() -> "進階設定"
+            else -> "高级设置"
+        }
+        private fun localizedEntrySummary(): String = when {
+            Locale.getDefault().language == "en" -> "BBZQ Settings"
+            isTraditionalChinese() -> "BBZQ 設定"
+            else -> "BBZQ 设置"
+        }
         private val HELP_FRAGMENT_CLASSES = arrayOf(
             "com.bilibili.app.preferences.fragment.HelpFragment",
             "com.bilibili.app.preferences.fragment.WideHelpFragment",
