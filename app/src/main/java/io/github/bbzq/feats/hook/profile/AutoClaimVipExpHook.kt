@@ -58,6 +58,7 @@ class AutoClaimVipExpHook(env: RoamingEnv) : BaseRoamingHook(env) {
         val cachePrefs = env.hostContext.getSharedPreferences(CACHE_PREFS_NAME, Context.MODE_PRIVATE)
         val dateKey = "${KEY_LAST_CLAIM_DATE_PREFIX}$uid"
         if (cachePrefs.getString(dateKey, null) == today) {
+            log("AutoClaimVipExpHook: skipped (already marked done for $today, uid=$uid)")
             return
         }
 
@@ -100,7 +101,13 @@ class AutoClaimVipExpHook(env: RoamingEnv) : BaseRoamingHook(env) {
         val text = runCatching {
             (env.moduleContext ?: env.hostContext).getString(R.string.auto_claim_vip_exp_toast)
         }.getOrElse {
-            "已自动领取今日大会员经验"
+            val locale = Locale.getDefault()
+            when {
+                locale.language == "en" -> "Claimed today's VIP experience"
+                locale.language == "zh" && (locale.script.equals("Hant", ignoreCase = true) || locale.country in setOf("TW", "HK", "MO")) ->
+                    "已自動領取今日大會員經驗"
+                else -> "已自动领取今日大会员经验"
+            }
         }
         Handler(Looper.getMainLooper()).post {
             val _ = runCatching {

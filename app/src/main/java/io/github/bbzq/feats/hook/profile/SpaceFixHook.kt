@@ -31,7 +31,10 @@ class SpaceFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private val userAgent by lazy { HostUserAgent.of(classLoader) }
 
     override fun startHook() {
-        if (!ModuleSettings.isSpaceFixEnabled(prefs)) return
+        if (!ModuleSettings.isSpaceFixEnabled(prefs)) {
+            log("SpaceFix: disabled, hook skipped")
+            return
+        }
         val builderClass = classLoader.findClassOrNull(CLIENT_BUILDER)
         val interceptorClass = classLoader.findClassOrNull(INTERCEPTOR)
         responseBodyClass = classLoader.findClassOrNull(RESPONSE_BODY)

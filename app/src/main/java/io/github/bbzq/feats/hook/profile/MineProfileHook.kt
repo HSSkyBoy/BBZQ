@@ -9,6 +9,7 @@ import io.github.bbzq.feats.hookAfter
 import io.github.bbzq.feats.hookBefore
 import io.github.bbzq.feats.symbol.RestoredMineProfileSymbols
 import java.util.Collections
+import java.util.Locale
 import java.util.WeakHashMap
 import java.lang.reflect.Method
 import kotlin.LazyThreadSafetyMode
@@ -50,6 +51,9 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
         hookMineComponentData()
         hookMenuGroupItems()
+        val hasLegacyMenuGroup = classLoader.findClassOrNull(LEGACY_MENU_GROUP_CLASS) != null
+        val hasMenuGroupV2 = classLoader.findClassOrNull(MENU_GROUP_CLASS) != null
+        log("MineProfileHook: models menuGroupV2=$hasMenuGroupV2 legacyMenuGroup=$hasLegacyMenuGroup")
     }
 
     /**
@@ -191,6 +195,10 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
             if (titles.isNotEmpty() && seenMenuTitles.addAll(titles)) {
                 saveKnownComponents(titles)
+            }
+            val hiddenCount = masterSnapshot.size - kept.size
+            if (hiddenCount > 0) {
+                log("MineProfileHook: MenuGroupV2 filtered $hiddenCount/${masterSnapshot.size} item(s)")
             }
 
             // 每次返回獨立列表副本以避免併發遍歷 ConcurrentModificationException（#134），
@@ -341,46 +349,49 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
     private fun purifyMineData(mineData: Any) = runCatching {
         val components = linkedSetOf<String>()
         val hidden = ModuleSettings.mineComponentFilter(prefs)
+        var totalRemoved = 0
 
-        // AccountMineV2 structure: sectionListV2 -> itemList -> title
-        val sectionListV2Field = runCatching { mineData.javaClass.getDeclaredField("sectionListV2").apply { isAccessible = true } }.getOrNull()
-        if (sectionListV2Field != null) {
-            val sections = runCatching { sectionListV2Field.get(mineData) as? List<*> }.getOrNull()
-            sections?.forEach { section ->
+        fun filterSectionList(fieldName: String) {
+            val sectionListField = runCatching { mineData.javaClass.getDeclaredField(fieldName).apply { isAccessible = true } }.getOrNull()
+                ?: return
+            val sections = runCatching { sectionListField.get(mineData) as? List<*> }.getOrNull() ?: return
+            sections.forEach { section ->
                 if (section == null) return@forEach
                 val itemListField = runCatching { section.javaClass.getDeclaredField("itemList").apply { isAccessible = true } }.getOrNull()
-                if (itemListField != null) {
-                    val rawList = runCatching { itemListField.get(section) as? List<*> }.getOrNull()
-                    if (rawList != null) {
-                        val toKeep = ArrayList<Any?>()
-                        var modified = false
-                        rawList.forEach { item ->
-                            if (item == null) {
-                                toKeep.add(item)
-                                return@forEach
-                            }
-                            val titleField = runCatching { item.javaClass.getDeclaredField("title").apply { isAccessible = true } }.getOrNull()
-                            val title = titleField?.let { runCatching { it.get(item) as? String }.getOrNull() }?.trim()
-                            val isSettings = isMineSettingsItem(title, null)
-                            if (!title.isNullOrBlank() && !isSettings) {
-                                components.add(title)
-                                if (title in hidden) {
-                                    modified = true
-                                    return@forEach
-                                }
-                            }
-                            toKeep.add(item)
+                    ?: return@forEach
+                val rawList = runCatching { itemListField.get(section) as? List<*> }.getOrNull() ?: return@forEach
+                val toKeep = ArrayList<Any?>()
+                var modified = false
+                rawList.forEach { item ->
+                    if (item == null) {
+                        toKeep.add(item)
+                        return@forEach
+                    }
+                    val titleField = runCatching { item.javaClass.getDeclaredField("title").apply { isAccessible = true } }.getOrNull()
+                    val title = titleField?.let { runCatching { it.get(item) as? String }.getOrNull() }?.trim()
+                    val isSettings = isMineSettingsItem(title, null)
+                    if (!title.isNullOrBlank() && !isSettings) {
+                        components.add(title)
+                        if (title in hidden) {
+                            modified = true
+                            totalRemoved++
+                            return@forEach
                         }
-                        if (modified) {
-                            val success = replaceItemsInPlace(rawList, toKeep)
-                            if (!success) {
-                                val _ = runCatching { itemListField.set(section, toKeep) }
-                            }
-                        }
+                    }
+                    toKeep.add(item)
+                }
+                if (modified) {
+                    val success = replaceItemsInPlace(rawList, toKeep)
+                    if (!success) {
+                        val _ = runCatching { itemListField.set(section, toKeep) }
                     }
                 }
             }
         }
+
+        // AccountMine / AccountMineV2 section lists (9.24.0 keeps sectionList & sectionListV2 on AccountMine).
+        filterSectionList("sectionListV2")
+        filterSectionList("sectionList")
 
         // AccountMine legacy structure: padSectionList, recommendSectionList, moreSectionList
         val legacyLists = listOf("padSectionList", "recommendSectionList", "moreSectionList")
@@ -403,6 +414,7 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
                             components.add(title)
                             if (title in hidden) {
                                 modified = true
+                                totalRemoved++
                                 return@forEach
                             }
                         }
@@ -418,6 +430,9 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
             }
         }
 
+        if (totalRemoved > 0) {
+            log("MineProfileHook: ${mineData.javaClass.simpleName} filtered $totalRemoved item(s)")
+        }
         if (components.isNotEmpty()) {
             saveKnownComponents(components)
         }
@@ -485,10 +500,10 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
             val hostContext = env.hostContext
             val res = hostContext.resources
             val stringId = res.getIdentifier("settings_global_string_256", "string", env.packageName)
-                .takeIf { it != 0 } ?: 0x7f1140bf
+                .takeIf { it != 0 } ?: 0x7f113f80
             val drawableId = res.getIdentifier("ic_mine_setting", "drawable", env.packageName)
-                .takeIf { it != 0 } ?: 0x7f081711
-            val title = runCatching { hostContext.getString(stringId) }.getOrNull() ?: "设置"
+                .takeIf { it != 0 } ?: 0x7f0813b0
+            val title = runCatching { hostContext.getString(stringId) }.getOrNull() ?: localizedSettingsTitle()
 
             itemClass.getDeclaredField("id").apply { isAccessible = true }.set(item, 10L)
             itemClass.getDeclaredField("title").apply { isAccessible = true }.set(item, title)
@@ -541,9 +556,20 @@ class MineProfileHook(env: RoamingEnv) : BaseRoamingHook(env) {
         prefs.edit().putStringSet(ModuleSettings.KEY_KNOWN_MINE_COMPONENTS, known).apply()
     }
 
+    private fun localizedSettingsTitle(): String {
+        val locale = Locale.getDefault()
+        return when {
+            locale.language == "en" -> "Settings"
+            locale.language == "zh" && (locale.script.equals("Hant", ignoreCase = true) || locale.country in setOf("TW", "HK", "MO")) ->
+                "設定"
+            else -> "设置"
+        }
+    }
+
     private companion object {
         private const val TEENAGERS_MODE_CLASS = "com.bilibili.teenagersmode.TeenagersMode"
         private const val VIEW_PAGE_FRAGMENT_CLASS = "tv.danmaku.bili.ui.main2.mine.HomeUserCenterFragment"
+        private const val LEGACY_MENU_GROUP_CLASS = "com.bilibili.lib.homepage.mine.MenuGroup"
         private const val MENU_GROUP_CLASS = "com.bilibili.lib.homepage.mine.MenuGroupV2"
         private const val MENU_ITEM_CLASS = "com.bilibili.lib.homepage.mine.MenuGroupV2\$Item"
         private const val VIP_ENTRANCE_KEY = "vip"
