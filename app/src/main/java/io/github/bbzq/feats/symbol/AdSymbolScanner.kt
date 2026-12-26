@@ -686,6 +686,8 @@ internal fun scanSkipVideoAdAutoLike(
         ?.firstOrNull { !Modifier.isStatic(it.modifiers) && it.type.name.startsWith(DETAIL_LIKE_STATE_OWNER_PREFIX) }
         ?.type
         ?: classLoader.loadClassOrNull(DETAIL_LIKE_STATE_OWNER)
+    // 9.25.0 moved isLiked from c() to i() (c() checks RelationRepository.h()), so rely on
+    // the KingPositionType.LIKE field access matcher instead of a blind single-letter fallback.
     val detailLikeIsLikedMethod = detailLikeStateOwner?.let { owner ->
         findDeclaredMethods(bridge, classLoader) {
             searchPackages(DETAIL_LIKE_PACKAGE).matcher(
@@ -702,12 +704,6 @@ internal fun scanSkipVideoAdAutoLike(
                     ),
             )
         }.singleOrNull()
-            ?: owner.declaredMethods.firstOrNull {
-                !Modifier.isStatic(it.modifiers) &&
-                    it.name == "c" &&
-                    it.parameterCount == 0 &&
-                    it.returnType == Boolean::class.javaPrimitiveType
-            }
     }?.apply { isAccessible = true }
     val storyWidgetClasses = listOf(STORY_LIKE_WIDGET, STORY_LANDSCAPE_LIKE_WIDGET)
         .mapNotNull { classLoader.loadClassOrNull(it) }
@@ -753,7 +749,7 @@ internal fun scanSkipVideoAdAutoLike(
 }
 
 private fun Method.isDetailLikeInflateMethod(): Boolean {
-    if (name != "b" || parameterCount != 3) return false
+    if (Modifier.isStatic(modifiers) || Modifier.isAbstract(modifiers) || parameterCount != 3) return false
     val params = parameterTypes
     return Context::class.java.isAssignableFrom(params[0]) &&
         LayoutInflater::class.java.isAssignableFrom(params[1]) &&

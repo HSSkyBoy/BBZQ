@@ -9,6 +9,7 @@ import io.github.bbzq.feats.hook.network.hookKotlinMoss
 import io.github.bbzq.feats.hookAfter
 import io.github.bbzq.feats.hookBefore
 import java.lang.reflect.Modifier
+import kotlin.coroutines.Continuation
 
 internal fun RoamingEnv.hookPauseResponses(): Int {
     val packageName = "com.bapis.bilibili.app.viewunite.v1"
@@ -55,11 +56,14 @@ private fun RoamingEnv.hookTheseus2PausedPage(): Int = runCatching {
     }
 
     if (unitType != null && unit != null) {
+        // 9.25.0 enabled TailCallAsyncStackTraceEntryKt.wrapContinuation, appending a trailing
+        // SuspendLambda/Continuation parameter (2 -> 3 args) on prepareViewEndPagePausedPage.
         service.declaredMethods.firstOrNull {
             !Modifier.isStatic(it.modifiers) &&
                 it.returnType == unitType &&
-                it.parameterCount == 2 &&
-                it.parameterTypes[1].name == "kotlinx.coroutines.Deferred"
+                it.parameterCount in 2..3 &&
+                it.parameterTypes[1].name == "kotlinx.coroutines.Deferred" &&
+                (it.parameterCount == 2 || Continuation::class.java.isAssignableFrom(it.parameterTypes[2]))
         }?.let { prepareEndPageMethod ->
             if (hookBefore(prepareEndPageMethod) { param ->
                     if (ModuleSettings.isBlockVideoDetailBannerAdEnabled(prefs)) {

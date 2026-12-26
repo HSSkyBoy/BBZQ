@@ -94,9 +94,9 @@ class VideoDetailShareRedirectTest {
     @Test
     fun testConstants() {
         assertEquals("playback_share_redirect_to_overflow_enabled", ModuleSettings.KEY_SHARE_REDIRECT_TO_OVERFLOW_ENABLED)
-        assertEquals(0x7f09186b, VideoDetailShareRedirectHook.FALLBACK_FRAME_SHARE_ID)
-        assertEquals(0x7f094067, VideoDetailShareRedirectHook.FALLBACK_SHARE_ICON_ID)
-        assertEquals(0x7f09472c, VideoDetailShareRedirectHook.FALLBACK_OVERFLOW_ID)
+        assertEquals(0x7f09173d, VideoDetailShareRedirectHook.FALLBACK_FRAME_SHARE_ID)
+        assertEquals(0x7f093d53, VideoDetailShareRedirectHook.FALLBACK_SHARE_ICON_ID)
+        assertEquals(0x7f0944db, VideoDetailShareRedirectHook.FALLBACK_OVERFLOW_ID)
         assertEquals("com.bilibili.ship.theseus.united.widget.DetailsShareAnimViewV2", VideoDetailShareRedirectHook.TARGET_SHARE_ANIM_VIEW_CLASS)
     }
 }

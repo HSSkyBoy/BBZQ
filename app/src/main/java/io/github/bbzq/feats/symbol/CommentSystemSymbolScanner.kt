@@ -108,25 +108,20 @@ internal fun scanShare(
 
     val copyUtilityMethods = copyHandlerClass
         ?.allMethods()
-        ?.filter {
-            Modifier.isStatic(it.modifiers) &&
-                it.parameterTypes.contentEquals(arrayOf(String::class.java))
-        }
+        ?.filter(Method::isCopyClipboardUtilityMethod)
         ?.toList()
         .orEmpty()
         .ifEmpty {
-            // 9.20 起 CopyShareHandler 佔用 copy.a，靜態剪貼簿工具方法遷至根包（如 t930.a(String)）
+            // 9.20 起 CopyShareHandler 佔用 copy.a，靜態剪貼簿工具方法遷至根包（如 9.24 的 sg30.a(String)）；
+            // 9.25.0 啟用 TailCallAsyncStackTraceEntryKt 後末尾多出 ContinuationImpl 參數（如 qb40.a(String, ContinuationImpl)）。
             findDeclaredMethods(bridge, classLoader) {
                 matcher(
                     MethodMatcher.create()
                         .modifiers(Modifier.STATIC)
-                        .paramTypes(String::class.java)
                         .usingStrings(SHARE_COPY_CLIPBOARD_LOG),
                 )
-            }.filter {
-                Modifier.isStatic(it.modifiers) &&
-                    it.parameterTypes.contentEquals(arrayOf(String::class.java))
-            }.distinctBy(Method::toGenericString)
+            }.filter(Method::isCopyClipboardUtilityMethod)
+                .distinctBy(Method::toGenericString)
         }
     val copyUtilityCount = copyUtilityMethods.size
     val hookPoints = listOf(
@@ -436,6 +431,13 @@ private fun Class<*>.toDownloadThreadListenerSymbols(): DownloadThreadListenerSy
 internal fun Class<*>.isKotlinContinuationTypeName(): Boolean =
     name == "kotlin.coroutines.Continuation" ||
         name == "kotlin.coroutines.jvm.internal.ContinuationImpl"
+
+private fun Method.isCopyClipboardUtilityMethod(): Boolean {
+    if (!Modifier.isStatic(modifiers)) return false
+    val params = parameterTypes
+    return params.firstOrNull() == String::class.java &&
+        (params.size == 1 || (params.size == 2 && params[1].isKotlinContinuationTypeName()))
+}
 
 private fun findShareBaseInfoClass(
     classLoader: ClassLoader,

@@ -292,12 +292,8 @@ internal fun scanCustomTheme(
         ?: clickListeners.firstOrNull()
         ?: return SymbolScanResult.Missing("theme list click listener not found")
 
-    val themeNameClass = findThemeNameClass(classLoader, currentBridge)
-        ?: return SymbolScanResult.Missing("theme name map class not found")
-    val themeNameField = themeNameClass.declaredFields.firstOrNull {
-        it.type == Map::class.java && Modifier.isStatic(it.modifiers)
-    }?.apply { isAccessible = true }
-        ?: return SymbolScanResult.Missing("theme name map field not found")
+    val (themeNameClass, themeNameField) = findThemeNameMap(classLoader, currentBridge)
+        ?: return SymbolScanResult.Missing("theme name map class/field not found")
 
     // 優先按 GarbThemeColors 構造函數的調用者所讀的靜態 Map 定位（9.19 為 pia0.c），舊版再按類名搜尋
     val builtInThemeCandidate = themeColorsClass?.let { findBuiltInThemeMap(currentBridge, classLoader, it) }
@@ -365,7 +361,7 @@ private fun findBuiltInThemeMap(
         ?.let { it.declaringClass to it }
 }.getOrNull()
 
-private fun findThemeNameClass(classLoader: ClassLoader, bridge: DexKitBridge): Class<*>? {
+private fun findThemeNameMap(classLoader: ClassLoader, bridge: DexKitBridge): Pair<Class<*>, Field>? {
     val candidates = bridge.findClass(
         FindClass.create().matcher(ClassMatcher.create().usingStrings(".garb.GARB_CHANGE")),
     ).map { it.name }.toList() + bridge.findClass(
@@ -376,9 +372,10 @@ private fun findThemeNameClass(classLoader: ClassLoader, bridge: DexKitBridge): 
             type.safeDeclaredFields().any { Modifier.isStatic(it.modifiers) && it.type == Map::class.java }
         }
         .toList()
-    // "white" 在新版命中多个颜色名映射(如 HtmlColors),按主题 id 映射内容挑出真正的主题名表
-    return types.firstOrNull { type ->
-        type.safeDeclaredFields().any { field ->
+    // "white" 在新版命中多个颜色名映射(如 HtmlColors)，且主题表所在类(如 9.25.0 的 kdo0)
+    // 同类还含颜色色值 Map(b) 与明暗 Map(c)，必须精确选中 white=8 / pink=2 的主题 ID Map(d)。
+    for (type in types) {
+        val matchedField = type.safeDeclaredFields().firstOrNull { field ->
             Modifier.isStatic(field.modifiers) && field.type == Map::class.java &&
                 runCatching {
                     field.isAccessible = true
@@ -386,7 +383,9 @@ private fun findThemeNameClass(classLoader: ClassLoader, bridge: DexKitBridge): 
                     map?.get("white") == 8 && map["pink"] == 2
                 }.getOrDefault(false)
         }
-    } ?: types.firstOrNull()
+        if (matchedField != null) return type to matchedField
+    }
+    return null
 }
 
 internal fun scanMineProfile(

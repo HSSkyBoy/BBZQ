@@ -263,9 +263,9 @@ class VideoDetailShareRedirectHook(env: RoamingEnv) : BaseRoamingHook(env) {
 
     companion object {
         const val TARGET_SHARE_ANIM_VIEW_CLASS = "com.bilibili.ship.theseus.united.widget.DetailsShareAnimViewV2"
-        const val FALLBACK_FRAME_SHARE_ID = 0x7f09186b
-        const val FALLBACK_SHARE_ICON_ID = 0x7f094067
-        const val FALLBACK_OVERFLOW_ID = 0x7f09472c
+        const val FALLBACK_FRAME_SHARE_ID = 0x7f09173d
+        const val FALLBACK_SHARE_ICON_ID = 0x7f093d53
+        const val FALLBACK_OVERFLOW_ID = 0x7f0944db
 
         private const val VERTEX_CONTEXT_CLASS = "kntr.common.trio.vertex.VertexContext"
         private const val THESEUS2_TOOLBAR_REPOSITORY_CLASS =

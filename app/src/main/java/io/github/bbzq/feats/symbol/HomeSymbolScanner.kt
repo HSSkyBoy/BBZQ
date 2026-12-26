@@ -420,7 +420,7 @@ private val HOME_FRAGMENT_V2_CLASSES = arrayOf(
 )
 
 private val HOME_TAB_RESOURCE_CLASSES = arrayOf(
-    "tv.danmaku.bili.ui.main2.resource.o",
+    // 9.24.0/9.25.0: SecondaryPage is resource.p; resource.o is PrimaryPage (field c is non-String).
     "tv.danmaku.bili.ui.main2.resource.p",
     "tv.danmaku.bili.ui.main2.resource.l",
     "tv.danmaku.bili.ui.main2.resource.z",
