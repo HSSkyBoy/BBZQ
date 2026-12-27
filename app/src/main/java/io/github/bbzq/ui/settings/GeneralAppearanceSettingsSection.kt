@@ -210,7 +210,7 @@ internal fun SettingsContentFactory.appearanceDisplayRows(): List<View> = listOf
         context.getString(R.string.dialog_blur_background_title),
         context.getString(R.string.dialog_blur_background_summary),
         ModuleSettings.KEY_DIALOG_BLUR_BACKGROUND_ENABLED,
-        true,
+        false,
     ),
 )
 

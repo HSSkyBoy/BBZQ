@@ -434,7 +434,7 @@ object ModuleSettings {
         ExportableConfigSpec(KEY_CUSTOM_THEME_MONET, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_CUSTOM_THEME_MONET, false) },
         ExportableConfigSpec(KEY_CUSTOM_SKIN_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_CUSTOM_SKIN_ENABLED, false) },
         ExportableConfigSpec(KEY_CUSTOM_FONT_SCALE_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_CUSTOM_FONT_SCALE_ENABLED, false) },
-        ExportableConfigSpec(KEY_DIALOG_BLUR_BACKGROUND_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_DIALOG_BLUR_BACKGROUND_ENABLED, true) },
+        ExportableConfigSpec(KEY_DIALOG_BLUR_BACKGROUND_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_DIALOG_BLUR_BACKGROUND_ENABLED, false) },
         ExportableConfigSpec(KEY_BLOCK_ACTIVITY_META_STICKER_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_BLOCK_ACTIVITY_META_STICKER_ENABLED, false) },
         ExportableConfigSpec(KEY_HIDE_HOME_TOP_BAR_PROMOTION_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_HIDE_HOME_TOP_BAR_PROMOTION_ENABLED, false) },
         ExportableConfigSpec(KEY_HIDE_HOME_SEARCH_DEFAULT_WORD_ENABLED, ExportableValueType.BOOLEAN) { it.getBoolean(KEY_HIDE_HOME_SEARCH_DEFAULT_WORD_ENABLED, false) },
@@ -1303,7 +1303,7 @@ object ModuleSettings {
         getCustomFontScalePercent(prefs) / 100f
 
     fun isDialogBlurBackgroundEnabled(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(KEY_DIALOG_BLUR_BACKGROUND_ENABLED, true)
+        prefs.getBoolean(KEY_DIALOG_BLUR_BACKGROUND_ENABLED, false)
 
     fun isBlockActivityMetaStickerEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_BLOCK_ACTIVITY_META_STICKER_ENABLED, false)

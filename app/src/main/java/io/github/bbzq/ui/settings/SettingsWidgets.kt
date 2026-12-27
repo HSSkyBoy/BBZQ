@@ -331,7 +331,7 @@ private val CATEGORY_SWITCHES: Map<SettingsCategory, List<Pair<String, Boolean>>
         ModuleSettings.KEY_CUSTOM_THEME_MONET to false,
         ModuleSettings.KEY_CUSTOM_SKIN_ENABLED to false,
         ModuleSettings.KEY_CUSTOM_FONT_SCALE_ENABLED to false,
-        ModuleSettings.KEY_DIALOG_BLUR_BACKGROUND_ENABLED to true,
+        ModuleSettings.KEY_DIALOG_BLUR_BACKGROUND_ENABLED to false,
     ),
     SettingsCategory.STARTUP to listOf(
         ModuleSettings.KEY_SKIP_SPLASH_AD_ENABLED to true,
