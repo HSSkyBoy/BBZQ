@@ -143,7 +143,7 @@ internal object SkipVideoAdAutoLike {
             LikeKind.DETAIL -> stateOwnerRef?.get()?.let { owner ->
                 detailLikeIsLikedMethod?.let { method ->
                     runCatching { method.invoke(owner) as? Boolean }.getOrNull()
-                } ?: (owner.callMethod("c") as? Boolean)
+                }
             }
             LikeKind.STORY -> viewRef.get()?.let { view -> storyOwner(view)?.storyLikeState() }
             LikeKind.GEMINI -> viewRef.get()?.geminiLikeState()

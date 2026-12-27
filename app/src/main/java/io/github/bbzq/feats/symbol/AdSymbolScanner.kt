@@ -16,9 +16,7 @@ import kotlin.coroutines.Continuation
 import org.json.JSONObject
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.FindMethod
-import org.luckypray.dexkit.query.matchers.FieldMatcher
 import org.luckypray.dexkit.query.matchers.MethodMatcher
-import org.luckypray.dexkit.query.matchers.UsingFieldMatcher
 
 internal fun scanSplashAd(classLoader: ClassLoader): SymbolScanResult<SplashAdSymbols> {
     val gsonParsers = classLoader.loadClassOrNull(SPLASH_GSON_CLASS)
@@ -686,24 +684,40 @@ internal fun scanSkipVideoAdAutoLike(
         ?.firstOrNull { !Modifier.isStatic(it.modifiers) && it.type.name.startsWith(DETAIL_LIKE_STATE_OWNER_PREFIX) }
         ?.type
         ?: classLoader.loadClassOrNull(DETAIL_LIKE_STATE_OWNER)
-    // 9.25.0 moved isLiked from c() to i() (c() checks RelationRepository.h()), so rely on
-    // the KingPositionType.LIKE field access matcher instead of a blind single-letter fallback.
+    // 9.25.0 moved isLiked from c() to i() (c() checks RelationRepository.h()).
+    // Query owner's zero-arg methods and inspect usingFields directly in Kotlin to avoid
+    // DexKit searchPackages / UsingFieldMatcher / returnType matcher quirks on inner classes.
+    var detailLikeBoolCandidates = 0
+    var detailLikeFieldMatches = 0
     val detailLikeIsLikedMethod = detailLikeStateOwner?.let { owner ->
-        findDeclaredMethods(bridge, classLoader) {
-            searchPackages(DETAIL_LIKE_PACKAGE).matcher(
-                MethodMatcher.create()
-                    .declaredClass(owner)
-                    .paramCount(0)
-                    .returnType(java.lang.Boolean.TYPE)
-                    .addUsingField(
-                        UsingFieldMatcher().field(
-                            FieldMatcher.create()
-                                .declaredClass(DETAIL_LIKE_TYPE_ENUM)
-                                .name("LIKE"),
-                        ),
+        val currentBridge = bridge()
+        if (currentBridge == null) {
+            null
+        } else {
+            val matchedData = runCatching {
+                currentBridge.findMethod(
+                    FindMethod.create().matcher(
+                        MethodMatcher.create()
+                            .declaredClass(owner.name)
+                            .paramCount(0),
                     ),
-            )
-        }.singleOrNull()
+                )
+            }.getOrDefault(emptyList())
+            val resolved = matchedData.mapNotNull { data ->
+                val method = runCatching { data.getMethodInstance(classLoader) }.getOrNull() ?: return@mapNotNull null
+                if (method.returnType != java.lang.Boolean.TYPE) return@mapNotNull null
+                data to method
+            }
+            detailLikeBoolCandidates = resolved.size
+            val likeMatched = resolved.filter { (data, _) ->
+                data.usingFields.any { used ->
+                    used.field.declaredClassName == DETAIL_LIKE_TYPE_ENUM &&
+                        used.field.name == "LIKE"
+                }
+            }.map { it.second }.distinctBy(Method::toGenericString)
+            detailLikeFieldMatches = likeMatched.size
+            likeMatched.singleOrNull()
+        }
     }?.apply { isAccessible = true }
     val storyWidgetClasses = listOf(STORY_LIKE_WIDGET, STORY_LANDSCAPE_LIKE_WIDGET)
         .mapNotNull { classLoader.loadClassOrNull(it) }
@@ -734,7 +748,7 @@ internal fun scanSkipVideoAdAutoLike(
         childHookPoint(
             HP_SKIP_VIDEO_AD_AUTO_LIKE_DETAIL,
             detailLikeInflate != null && detailLikeStateOwner != null && detailLikeIsLikedMethod != null,
-            "detail like inflate/state owner not found",
+            "detail like inflate/state owner not found (inflate=${detailLikeInflate != null},owner=${detailLikeStateOwner?.simpleName},liked=${detailLikeIsLikedMethod?.name},boolCands=$detailLikeBoolCandidates,likeMatches=$detailLikeFieldMatches)",
             "inflate=${detailLikeInflate != null},owner=${detailLikeStateOwner?.simpleName},liked=${detailLikeIsLikedMethod?.name}",
         ),
         childHookPoint(
