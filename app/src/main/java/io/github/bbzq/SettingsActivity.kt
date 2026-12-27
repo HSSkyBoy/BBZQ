@@ -28,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import io.github.bbzq.feats.HookHealthTracker
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import io.github.bbzq.prefs.CustomSkinConfigPorter
@@ -98,6 +99,7 @@ class SettingsActivity : Activity() {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         hostEntry = intent.hasExtra(RuntimeEnvironmentInfo.EXTRA_RUNTIME_VALUES)
         RuntimeEnvironmentInfo.applyRuntimeSnapshotFromIntent(intent, prefs)
+        importHookHealthFromIntent(intent)
         LinkerGuard.triggerConflict(this)
 
         when (RuntimeEnvironmentInfo.frameworkGate(prefs)) {
@@ -220,11 +222,17 @@ class SettingsActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun importHookHealthFromIntent(intent: Intent?) {
+        val raw = intent?.getStringExtra(HookHealthTracker.EXTRA_HOOK_HEALTH_JSON) ?: return
+        HookHealthTracker.importJson(raw)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         hostEntry = intent.hasExtra(RuntimeEnvironmentInfo.EXTRA_RUNTIME_VALUES)
         RuntimeEnvironmentInfo.applyRuntimeSnapshotFromIntent(intent, prefs)
+        importHookHealthFromIntent(intent)
         LinkerGuard.triggerConflict(this)
         if (!::contentContainer.isInitialized) return
         val targetPage = allowedPage(intent.getStringExtra(EXTRA_PAGE) ?: PAGE_ROOT)

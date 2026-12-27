@@ -1,5 +1,7 @@
 package io.github.bbzq.feats
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,6 +44,7 @@ data class HookHealthSummary(
 }
 
 object HookHealthTracker {
+    const val EXTRA_HOOK_HEALTH_JSON = "io.github.bbzq.extra.HOOK_HEALTH_JSON"
     private const val MAX_ERRORS_PER_HOOK = 5
     private const val MAX_ERROR_LENGTH = 160
 
@@ -123,9 +126,17 @@ object HookHealthTracker {
     private val statsMap = ConcurrentHashMap<String, Stats>()
     private val currentTagHolder = ThreadLocal<String?>()
 
+    @Volatile
+    private var importedSnapshots: List<HookHealthSnapshot> = emptyList()
+
     fun reset() {
         statsMap.clear()
         currentTagHolder.remove()
+        importedSnapshots = emptyList()
+    }
+
+    fun importJson(raw: String?) {
+        importedSnapshots = fromJson(raw)
     }
 
     fun statsOf(tag: String): Stats = statsMap.computeIfAbsent(tag) { Stats(it) }
@@ -170,10 +181,71 @@ object HookHealthTracker {
         statsOf(tag).recordStartFailure(throwable)
     }
 
-    fun snapshot(): List<HookHealthSnapshot> =
-        statsMap.values
+    fun snapshot(): List<HookHealthSnapshot> {
+        if (statsMap.isEmpty()) return importedSnapshots
+        return statsMap.values
             .map(Stats::toSnapshot)
             .sortedWith(compareBy({ it.state.sortOrder }, { it.tag }))
+    }
+
+    fun toJson(snapshots: List<HookHealthSnapshot> = snapshot()): String {
+        val array = JSONArray()
+        snapshots.forEach { item ->
+            val errors = JSONArray()
+            item.errors.forEach(errors::put)
+            array.put(
+                JSONObject()
+                    .put("tag", item.tag)
+                    .put("attempted", item.attempted)
+                    .put("installed", item.installed)
+                    .put("failed", item.failed)
+                    .put("hits", item.hits)
+                    .put("runtimeErrors", item.runtimeErrors)
+                    .put("markedInstalled", item.markedInstalled)
+                    .put("errors", errors),
+            )
+        }
+        return array.toString()
+    }
+
+    fun fromJson(raw: String?): List<HookHealthSnapshot> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            val result = ArrayList<HookHealthSnapshot>(array.length())
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val tag = obj.optString("tag").takeIf { it.isNotBlank() } ?: continue
+                val attempted = obj.optInt("attempted", 0)
+                val installed = obj.optInt("installed", 0)
+                val failed = obj.optInt("failed", 0)
+                val hits = obj.optLong("hits", 0L)
+                val runtimeErrors = obj.optInt("runtimeErrors", 0)
+                val markedInstalled = obj.optBoolean("markedInstalled", false)
+                val errArray = obj.optJSONArray("errors")
+                val errors = buildList {
+                    if (errArray != null) {
+                        for (j in 0 until errArray.length()) {
+                            val msg = errArray.optString(j)
+                            if (msg.isNotBlank()) add(msg)
+                        }
+                    }
+                }
+                result += HookHealthSnapshot(
+                    tag = tag,
+                    state = classify(attempted, installed, failed, hits, runtimeErrors, markedInstalled),
+                    attempted = attempted,
+                    installed = installed,
+                    failed = failed,
+                    hits = hits,
+                    runtimeErrors = runtimeErrors,
+                    markedInstalled = markedInstalled,
+                    errors = errors,
+                )
+            }
+            result.sortedWith(compareBy({ it.state.sortOrder }, { it.tag }))
+        }.getOrDefault(emptyList())
+    }
 
     fun summarize(snapshots: List<HookHealthSnapshot>): HookHealthSummary {
         var active = 0

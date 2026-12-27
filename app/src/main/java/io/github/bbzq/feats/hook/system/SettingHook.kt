@@ -6,6 +6,7 @@ import android.view.View
 import io.github.bbzq.ModuleSettings
 import io.github.bbzq.RuntimeEnvironmentInfo
 import io.github.bbzq.feats.BaseRoamingHook
+import io.github.bbzq.feats.HookHealthTracker
 import io.github.bbzq.feats.HostAccountResolver
 import io.github.bbzq.feats.RoamingEnv
 import io.github.bbzq.feats.callMethod
@@ -56,7 +57,7 @@ class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
         val listener = Proxy.newProxyInstance(listenerType.classLoader, arrayOf(listenerType)) { proxy, method, args ->
             when (method.name) {
                 "onPreferenceClick" -> {
-                    ModuleSettingsNavigator.open(activity, runtimeSnapshot())
+                    ModuleSettingsNavigator.open(activity, runtimeSnapshot(), hookHealthJson = hookHealthSnapshotJson())
                     true
                 }
                 "equals" -> proxy === args?.getOrNull(0)
@@ -109,6 +110,12 @@ class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
         }
         return null
     }
+
+    private fun hookHealthSnapshotJson(): String? =
+        runCatching {
+            val snapshots = HookHealthTracker.snapshot()
+            if (snapshots.isEmpty()) null else HookHealthTracker.toJson(snapshots)
+        }.getOrNull()
 
     private fun runtimeSnapshot() =
         RuntimeEnvironmentInfo.runtimeSnapshotBundle(
@@ -211,7 +218,7 @@ class SettingHook(env: RoamingEnv) : BaseRoamingHook(env) {
             }
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             log("SettingHook：首頁頭像被長按，正在開啟 BBZQ 設置")
-            ModuleSettingsNavigator.open(activity, runtimeSnapshot())
+            ModuleSettingsNavigator.open(activity, runtimeSnapshot(), hookHealthJson = hookHealthSnapshotJson())
             true
         }
         log("SettingHook：已在 ${activity.javaClass.simpleName} 綁定長按頭像監聽器 (${target.javaClass.simpleName})")

@@ -12,6 +12,7 @@ import android.util.Log
 import android.widget.Toast
 import io.github.bbzq.RuntimeEnvironmentInfo
 import io.github.bbzq.SettingsActivity
+import io.github.bbzq.feats.HookHealthTracker
 import java.util.concurrent.TimeUnit
 
 object ModuleSettingsNavigator {
@@ -19,10 +20,14 @@ object ModuleSettingsNavigator {
         context: Context,
         runtimeValues: Bundle? = null,
         page: String = SettingsActivity.PAGE_ROOT,
+        hookHealthJson: String? = null,
     ) {
         val intent = Intent().apply {
             component = ComponentName(MODULE_PACKAGE, SETTINGS_ACTIVITY)
             runtimeValues?.let { putExtra(RuntimeEnvironmentInfo.EXTRA_RUNTIME_VALUES, it) }
+            hookHealthJson?.takeIf { it.isNotBlank() }?.let {
+                putExtra(HookHealthTracker.EXTRA_HOOK_HEALTH_JSON, it)
+            }
             putExtra(SettingsActivity.EXTRA_PAGE, page)
             if (context !is Activity) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

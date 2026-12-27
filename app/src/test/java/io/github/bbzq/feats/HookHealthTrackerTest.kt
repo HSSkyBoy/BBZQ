@@ -118,4 +118,28 @@ class HookHealthTrackerTest {
         assertTrue(issuesReport.contains("BBZQ test"))
         assertTrue(issuesReport.contains("symbols ok"))
     }
+
+    @Test
+    fun jsonRoundTripPreservesSnapshotsAndImportedFallback() {
+        HookHealthTracker.withTag("AlphaHook") {
+            HookHealthTracker.currentStats()?.apply {
+                recordInstallSuccess()
+                recordHit()
+                recordHit()
+            }
+        }
+        HookHealthTracker.withTag("BetaHook") {
+            HookHealthTracker.currentStats()?.recordInstallFailure(IllegalArgumentException("bad sig"))
+        }
+
+        val original = HookHealthTracker.snapshot()
+        val json = HookHealthTracker.toJson(original)
+
+        HookHealthTracker.reset()
+        assertTrue(HookHealthTracker.snapshot().isEmpty())
+
+        HookHealthTracker.importJson(json)
+        val restored = HookHealthTracker.snapshot()
+        assertEquals(original, restored)
+    }
 }
