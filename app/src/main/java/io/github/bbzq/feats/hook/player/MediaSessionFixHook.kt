@@ -103,26 +103,33 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
             if (targetMediaKey != null && activeKey != null && targetMediaKey != activeKey) {
                 return
             }
-            if (activeUri == lastUpdatedCoverUri && lastValidCoverBitmap != null) {
+            if (activeUri == lastUpdatedCoverUri && lastValidCoverBitmap?.isRecycled == false) {
                 return
             }
             if (bitmap === lastValidCoverBitmap) return
 
             val safeCopy = createSafeCopy(bitmap, MAX_COVER_DIM) ?: return
-            lastValidCoverBitmap = safeCopy
-            lastUpdatedCoverUri = activeUri
-            currentCoverMediaKey = targetMediaKey ?: activeKey
 
             mainHandler.post {
                 val _ = runCatching {
                     val currentKey = currentActiveMediaKey
-                    if (targetMediaKey != null && currentKey != null && targetMediaKey != currentKey) {
+                    val currentUri = currentActiveArtUri
+                    if ((targetMediaKey != null && currentKey != null && targetMediaKey != currentKey) ||
+                        currentUri != activeUri ||
+                        (activeUri == lastUpdatedCoverUri && lastValidCoverBitmap?.isRecycled == false)
+                    ) {
+                        safeCopy.recycle()
                         return@runCatching
                     }
                     if (safeCopy.isRecycled) return@runCatching
 
+                    lastValidCoverBitmap = safeCopy
+                    lastUpdatedCoverUri = activeUri
+                    currentCoverMediaKey = targetMediaKey ?: currentKey ?: activeKey
+
                     val compatSession = activeCompatSessionRef?.get()
                     val compatMeta = lastCompatMetadataObj
+                    var updatedViaCompat = false
                     if (compatSession != null && compatMeta != null && compatBuilderClass != null) {
                         val _ = runCatching {
                             val constructor = compatBuilderClass.getConstructor(compatMeta.javaClass)
@@ -132,26 +139,41 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
                             putBitmap.invoke(builder, "android.media.metadata.ALBUM_ART", safeCopy)
                             val newMeta = build.invoke(builder)
                             if (newMeta != null) {
-                                lastCompatMetadataObj = newMeta
                                 val setMetadataMethod = compatSession.javaClass.methods.firstOrNull {
                                     it.name == "setMetadata" && it.parameterCount == 1 && it.parameterTypes[0].isInstance(newMeta)
                                 } ?: compatSession.javaClass.methods.firstOrNull {
                                     it.name == "setMetadata" && it.parameterCount == 1
                                 }
-                                setMetadataMethod?.invoke(compatSession, newMeta)
+                                if (setMetadataMethod != null) {
+                                    lastCompatMetadataObj = newMeta
+                                    try {
+                                        setMetadataMethod.invoke(compatSession, newMeta)
+                                        updatedViaCompat = true
+                                    } catch (t: Throwable) {
+                                        lastCompatMetadataObj = compatMeta
+                                        throw t
+                                    }
+                                }
                             }
                         }
                     }
 
-                    val fwkSession = activeFwkSessionRef?.get()
-                    val fwkMeta = lastFwkMetadataObj
-                    if (fwkSession != null && fwkMeta != null) {
-                        val _ = runCatching {
-                            val builder = android.media.MediaMetadata.Builder(fwkMeta)
-                            builder.putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, safeCopy)
-                            val newFwkMeta = builder.build()
-                            lastFwkMetadataObj = newFwkMeta
-                            fwkSession.setMetadata(newFwkMeta)
+                    if (!updatedViaCompat) {
+                        val fwkSession = activeFwkSessionRef?.get()
+                        val fwkMeta = lastFwkMetadataObj
+                        if (fwkSession != null && fwkMeta != null) {
+                            val _ = runCatching {
+                                val builder = android.media.MediaMetadata.Builder(fwkMeta)
+                                builder.putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, safeCopy)
+                                val newFwkMeta = builder.build()
+                                lastFwkMetadataObj = newFwkMeta
+                                try {
+                                    fwkSession.setMetadata(newFwkMeta)
+                                } catch (t: Throwable) {
+                                    lastFwkMetadataObj = fwkMeta
+                                    throw t
+                                }
+                            }
                         }
                     }
                 }
@@ -197,7 +219,11 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
                         if (bytes.isNotEmpty()) {
                             val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                             if (bmp != null) {
-                                updateCoverToSessions(targetMediaKey, bmp, compatBuilderClass)
+                                try {
+                                    updateCoverToSessions(targetMediaKey, bmp, compatBuilderClass)
+                                } finally {
+                                    bmp.recycle()
+                                }
                             }
                         }
                     }
@@ -242,6 +268,7 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
             if (!ModuleSettings.isFixMediaSessionCardEnabled(prefs)) return@hookBefore
             val session = param.thisObject
             if (isLiveSession(session)) return@hookBefore
+            val prevSession = activeCompatSessionRef?.get()
             if (session != null) {
                 activeCompatSessionRef = java.lang.ref.WeakReference(session)
             }
@@ -250,7 +277,11 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
             if (arg0 == null) {
                 val fallback = lastCompatMetadataObj
                 if (fallback != null) {
-                    param.args[0] = fallback
+                    if (prevSession === session) {
+                        param.result = null
+                    } else {
+                        param.args[0] = fallback
+                    }
                     log("MediaSessionCompat.setMetadata(null) intercepted: retained previous metadata")
                 }
                 return@hookBefore
@@ -290,10 +321,20 @@ class MediaSessionFixHook(env: RoamingEnv) : BaseRoamingHook(env) {
             }.getOrNull()
 
             if (coverBitmap != null && !coverBitmap.isRecycled) {
-                currentCoverMediaKey = mediaKey
-                if (coverBitmap !== lastValidCoverBitmap) {
+                val sameCover = lastValidCoverBitmap?.isRecycled == false &&
+                    mediaKey != null &&
+                    mediaKey == currentCoverMediaKey &&
+                    (artUri.isNullOrBlank() || artUri == lastUpdatedCoverUri)
+                if (!sameCover && coverBitmap !== lastValidCoverBitmap) {
                     val safeCopy = createSafeCopy(coverBitmap, MAX_COVER_DIM) ?: coverBitmap
                     lastValidCoverBitmap = safeCopy
+                    if (artUri.isNullOrBlank()) {
+                        lastUpdatedCoverUri = null
+                    }
+                }
+                currentCoverMediaKey = mediaKey
+                if (!artUri.isNullOrBlank()) {
+                    lastUpdatedCoverUri = artUri
                 }
                 lastCompatMetadataObj = metadata
             } else {
