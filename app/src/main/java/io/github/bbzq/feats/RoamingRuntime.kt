@@ -79,6 +79,7 @@ import io.github.bbzq.feats.hook.system.CourseIntroCrashGuardHook
 import io.github.bbzq.feats.hook.system.DaggerCircularDependencyFixHook
 import io.github.bbzq.feats.hook.system.DialogBlurBackgroundHook
 import io.github.bbzq.feats.hook.system.FullNumberFormatHook
+import io.github.bbzq.feats.hook.system.LibBiliCrashGuardHook
 import io.github.bbzq.feats.hook.system.PageFontScaleHook
 import io.github.bbzq.feats.hook.system.RiskControlSpoofHook
 import io.github.bbzq.feats.hook.system.SettingHook
@@ -206,11 +207,13 @@ object RoamingRuntime {
 
         val hooks = when (processScope) {
             ProcessScope.WEB -> listOf(
+                ::LibBiliCrashGuardHook,
                 ::ShareHook,
                 ::RewardAdHook,
             )
 
             ProcessScope.DOWNLOAD -> listOf(
+                ::LibBiliCrashGuardHook,
                 ::ComponentPoolBlockHook,
                 ::DownloadThreadHook,
                 ::CustomCdnHook,
@@ -219,6 +222,7 @@ object RoamingRuntime {
             )
 
             ProcessScope.MAIN -> listOf(
+                ::LibBiliCrashGuardHook,
                 ::DaggerCircularDependencyFixHook,
                 ::CourseIntroCrashGuardHook,
                 ::RiskControlSpoofHook,
