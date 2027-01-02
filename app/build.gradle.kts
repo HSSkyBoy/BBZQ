@@ -172,6 +172,7 @@ dependencies {
     implementation(libs.libxposed.service)
     implementation(libs.dexkit)
     implementation(libs.okhttp)
+    implementation(libs.re2j)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.npatch.remote.api)

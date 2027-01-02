@@ -11,8 +11,10 @@ dexkit = "2.3.1"
 shizukuApi = "13.1.5"
 shizukuProvider = "13.1.5"
 npatchRemoteApi = "v1.0.1"
+re2j = "1.8"
 
 [libraries]
+re2j = { module = "com.google.re2j:re2j", version.ref = "re2j" }
 libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposedApi" }
 libxposed-service = { module = "io.github.libxposed:service", version.ref = "libxposedService" }
 libxposed-aidl = { module = "io.github.libxposed:interface", version.ref = "libxposedInterface" }
